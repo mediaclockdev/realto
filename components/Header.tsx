@@ -12,7 +12,7 @@ import realtologogif3 from "@/public/Realto Logo - 3.webp";
 import realtologogif4 from "@/public/Realto Logo - 4.webp";
 import Login from "./Auth/Login";
 import Signup from "./Auth/Signup";
-// import avatar from "@/public/avatar.png";
+// import avatar from "@/public/avatar.png";x
 
 const realtoLogos = [
   realtologogif1,
@@ -36,6 +36,7 @@ const Header = () => {
     );
     return () => clearInterval(interval);
   }, []);
+
   const isAuthRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/signup") ||

@@ -6,8 +6,8 @@ export const categoryGroups = [
   { label: "Language", slug: "language", image: "Flag", extras: ["Country"] },
   { label: "Real Estate Agency", slug: "agency", image: "Logo", extras: [] },
   { label: "Home Loan Broker", slug: "broker", image: "Logo", extras: ["Interest rate"] },
-  { label: "Hotel", slug: "hotel", image: "Logo", extras: [] },
-  { label: "Student Residency", slug: "studentResidency", image: "Logo", extras: [] },
+  { label: "Hotel", slug: "hotel", image: "Logo", extras: ["Description"] },
+  { label: "Student Residency", slug: "studentResidency", image: "Logo", extras: ["Description"] },
   { label: "Popular Cities", slug: "cities", extras: ["Starting price"] },
-  { label: "Commercial Properties", slug: "commercial", image: "Logo", extras: [] },
+  { label: "Commercial Properties", slug: "commercial", image: "Logo", extras: ["Description"] },
 ] as const;

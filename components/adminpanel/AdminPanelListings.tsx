@@ -1,6 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import axiosClient from "@/lib/api/axiosClient";
+import { Endpoints } from "@/lib/api/Endpoints";
+import {
+  categoryImages,
+  exportItems,
+  type ApiCategory,
+} from "@/lib/api/categories";
+import { deleteProperty } from "@/lib/api/properties";
 import Image from "next/image";
 import {
   ChevronDown,
@@ -8,7 +16,6 @@ import {
   ChevronRight,
   CheckCircle2,
   Download,
-  Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -30,37 +37,19 @@ const GOLD_BORDER = {
 };
 const goldBtn = `flex items-center gap-2 rounded-xl border-2 border-transparent px-3 py-1.5 font-semibold text-[#E1AB18] ${SOFT_SHADOW}`;
 
-// ponytail: static demo data, swap for an admin listings API when it exists
-const stats = [
-  {
-    label: "Total Properties",
-    img: totalicon,
-    value: "1,500",
-    change: "20%",
-    up: true,
-  },
-  {
-    label: "Buy Properties",
-    img: buyicon,
-    value: "450",
-    change: "20%",
-    up: true,
-  },
-  {
-    label: "Rent Properties",
-    img: renticon,
-    value: "1,050",
-    change: "22%",
-    up: true,
-  },
-  {
-    label: "Active Properties",
-    img: activeicon,
-    value: "980",
-    change: "20%",
-    up: true,
-  },
+const statCards = [
+  { label: "Total Properties", img: totalicon, key: "total_properties" },
+  { label: "Buy Properties", img: buyicon, key: "buy_properties" },
+  { label: "Rent Properties", img: renticon, key: "rent_properties" },
+  // ponytail: key assumed from the pattern; screenshot cut off after rent_properties
+  { label: "Active Properties", img: activeicon, key: "active_properties" },
 ];
+type Stat = {
+  value?: number;
+  change?: string;
+  is_increase?: boolean;
+  change_type?: string;
+};
 
 const categoryStyle: Record<string, string> = {
   "Luxury Property": "bg-[#FFF4D6] text-[#C99A10]",
@@ -70,58 +59,30 @@ const categoryStyle: Record<string, string> = {
   "Student Residency": "bg-[#FDE0E0] text-[#B42318]",
 };
 
-const rows = [
-  {
-    title: "LuxuryOcean Vie...",
-    type: "Rent",
-    cat: "Luxury Property",
-    price: "$2,500/m",
-  },
-  { title: "Green Valley Land", type: "Buy", cat: "Land", price: "$2,500/m" },
-  {
-    title: "Modern Luxury A...",
-    type: "Buy",
-    cat: "Commercial",
-    price: "$2,500/m",
-  },
-  {
-    title: "Modern Luxury A...",
-    type: "Buy",
-    cat: "Flatmates",
-    price: "$2,500/m",
-  },
-  {
-    title: "Modern Luxury A...",
-    type: "Buy",
-    cat: "Student Residency",
-    price: "$2,500/m",
-  },
-  {
-    title: "LuxuryOcean Vie...",
-    type: "Rent",
-    cat: "Luxury Property",
-    price: "$2,500/m",
-  },
-  { title: "Green Valley Land", type: "Buy", cat: "Land", price: "$2,500/m" },
-  {
-    title: "Modern Luxury A...",
-    type: "Buy",
-    cat: "Commercial",
-    price: "$2,500/m",
-  },
-  {
-    title: "Modern Luxury Apartment",
-    type: "Buy",
-    cat: "Flatmates",
-    price: "$2,500/m",
-  },
-  {
-    title: "Modern Luxury Apartment",
-    type: "Buy",
-    cat: "Student Residency",
-    price: "$2,500/m",
-  },
-];
+// ponytail: field names beyond the visible response (images, agent, status) are guesses
+export type ApiProperty = Record<string, unknown> & { id: number | string };
+export const toRow = (p: ApiProperty) => {
+  const agent = (p.agent ?? {}) as Record<string, unknown>;
+  return {
+    id: p.id,
+    title: String(p.title ?? ""),
+    type: String(p.purpose ?? ""),
+    cat: String(p.category ?? ""),
+    location: String(p.location ?? ""),
+    price: String(p.price_range ?? p.price ?? ""),
+    beds: String(p.bedrooms ?? "—"),
+    baths: String(p.bathrooms ?? "—"),
+    area: String(p.area_sqft ?? ""),
+    img: categoryImages({
+      ...p,
+      images: (p.photos ?? p.images) as string[],
+    } as ApiCategory)[0],
+    agent: String(agent.name ?? p.agent_name ?? ""),
+    agency: String(agent.company_name ?? agent.agency ?? ""),
+    status: String(p.status ?? "active"),
+  };
+};
+export type Row = ReturnType<typeof toRow>;
 
 const filters = [
   "Property Type",
@@ -146,9 +107,47 @@ const columns = [
 ];
 
 export default function AdminPanelListings() {
+  const [stats, setStats] = useState<Record<string, Stat>>({});
+  const [rows, setRows] = useState<Row[]>([]);
+  const [q, setQ] = useState("");
+  const [menu, setMenu] = useState<Row["id"] | null>(null);
+  const [error, setError] = useState("");
+  const remove = async (r: Row) => {
+    setMenu(null);
+    if (!confirm(`Delete "${r.title}"?`)) return;
+    const res = await deleteProperty(r.id);
+    if (!res.success) return setError(res.message ?? "Delete failed");
+    setError("");
+    setRows((rs) => rs.filter((x) => x.id !== r.id));
+  };
+  useEffect(() => {
+    axiosClient
+      .get(Endpoints.adminProperties.stats)
+      .then((r) => setStats(r.data?.data ?? {}))
+      .catch(() => {});
+    axiosClient
+      // ponytail: fetches up to 1000 and pages in the browser; switch to server page/limit/search past that
+      .get(Endpoints.adminProperties.list, {
+        params: { limit: 1000, sort: "newest" },
+      })
+      .then((r) => setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
+      .catch(() => {});
+  }, []);
   const [tab, setTab] = useState("All Properties");
   const [page, setPage] = useState(1);
-  const shown = rows.filter((r) => tab === "All Properties" || r.type === tab);
+  const PER_PAGE = 10;
+  const needle = q.trim().toLowerCase();
+  const filtered = rows.filter(
+    (r) =>
+      (tab === "All Properties" ||
+        r.type.toLowerCase() === tab.toLowerCase()) &&
+      (!needle ||
+        `${r.id} ${r.title} ${r.location} ${r.cat} ${r.agent}`
+          .toLowerCase()
+          .includes(needle)),
+  );
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const shown = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const [selected, setSelected] = useState<Set<object>>(new Set());
   const allOn = shown.length > 0 && shown.every((r) => selected.has(r));
   const toggle = (r: object) =>
@@ -184,7 +183,17 @@ export default function AdminPanelListings() {
           <Image src={dashboardicon} alt="" className="size-10" />
         </h1>
         <div className="flex gap-4">
-          <button className={`${goldBtn} text-xl`} style={GOLD_BORDER}>
+          <button
+            onClick={async () => {
+              const r = await exportItems(
+                Endpoints.adminProperties,
+                "properties.csv",
+              );
+              setError(r.success ? "" : (r.message ?? "Export failed"));
+            }}
+            className={`${goldBtn} text-xl`}
+            style={GOLD_BORDER}
+          >
             <Download className="size-8 rounded-full bg-[#D9A91B] p-1.5 text-white" />{" "}
             Export
           </button>
@@ -192,28 +201,42 @@ export default function AdminPanelListings() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((s) => (
-          <div
-            key={s.label}
-            className={`flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#DCEBFF] to-[#EEF1FB] p-3 ${SOFT_SHADOW}`}
-          >
-            <Image
-              src={s.img}
-              alt=""
-              className="size-12 shrink-0 object-contain"
-            />
-            <div>
-              <p className="text-lg font-semibold text-[#0496FF]">{s.label}</p>
-              <p className="mt-1 text-2xl font-bold">{s.value}</p>
-              <p className="mt-1 flex items-center gap-3 text-sm text-gray-500">
-                <span className="rounded bg-white px-2 py-0.5 font-semibold text-green-600">
-                  ↑ {s.change}
-                </span>
-                vs last month
-              </p>
+        {statCards.map((s) => {
+          const st = stats[s.key];
+          return (
+            <div
+              key={s.label}
+              className={`flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#DCEBFF] to-[#EEF1FB] p-3 ${SOFT_SHADOW}`}
+            >
+              <Image
+                src={s.img}
+                alt=""
+                className="size-12 shrink-0 object-contain"
+              />
+              <div>
+                <p className="text-lg font-semibold text-[#0496FF]">
+                  {s.label}
+                </p>
+                <p className="mt-1 text-2xl font-bold">
+                  {st?.value?.toLocaleString() ?? "—"}
+                </p>
+                <p className="mt-1 flex items-center gap-3 text-sm text-gray-500">
+                  <span
+                    className={`rounded bg-white px-2 py-0.5 font-semibold ${st?.change_type === "neutral" ? "text-gray-500" : st?.is_increase === false ? "text-red-500" : "text-green-600"}`}
+                  >
+                    {st?.change_type === "neutral"
+                      ? ""
+                      : st?.is_increase === false
+                        ? "↓ "
+                        : "↑ "}
+                    {st?.change?.replace(/^[+-]/, "") ?? "—"}
+                  </span>
+                  vs last month
+                </p>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <section className="rounded-2xl bg-white p-4 shadow-[0_0_12px_#DDE3EE]">
@@ -223,6 +246,7 @@ export default function AdminPanelListings() {
               key={t}
               onClick={() => {
                 setTab(t);
+                setPage(1);
                 setPage(1);
               }}
               className={`border-b-2 pb-2 text-lg font-semibold ${tab === t ? "border-[#0A4FA0] text-[#0A4FA0]" : "border-transparent text-gray-500"}`}
@@ -234,6 +258,11 @@ export default function AdminPanelListings() {
             className={`ml-auto flex min-w-48 max-w-sm flex-1 items-center rounded-full bg-white px-4 py-2 ${SOFT_SHADOW}`}
           >
             <input
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
               placeholder="Type to search"
               className="w-full bg-transparent font-TimesNewRoman text-lg italic outline-none placeholder:text-gray-400"
             />
@@ -260,6 +289,7 @@ export default function AdminPanelListings() {
           <FilterPill icon={<RotateCcw className="size-4" />}>Reset</FilterPill>
         </div>
 
+        {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[1000px] text-left">
             <thead className="bg-[#EAF2FC] text-sm font-semibold text-[#0A7BD6]">
@@ -281,46 +311,69 @@ export default function AdminPanelListings() {
               </tr>
             </thead>
             <tbody>
-              {shown.map((r, i) => (
-                <tr key={i} className="border-b border-gray-100">
+              {shown.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={columns.length}
+                    className="py-8 text-center text-gray-400"
+                  >
+                    No properties found
+                  </td>
+                </tr>
+              )}
+              {shown.map((r) => (
+                <tr key={r.id} className="border-b border-gray-100">
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       {tick(selected.has(r), () => toggle(r))}
-                      <Image
-                        src={propertyimg}
-                        alt=""
-                        className="h-16 w-20 rounded object-cover"
-                      />
+                      {r.img ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={r.img}
+                          alt=""
+                          className="h-16 w-20 rounded object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={propertyimg}
+                          alt=""
+                          className="h-16 w-20 rounded object-cover"
+                        />
+                      )}
                       <div>
                         <p className="max-w-[170px] text-lg font-semibold leading-tight">
                           {r.title}
                         </p>
-                        <p className="text-xs text-gray-500">ID: PRP000124</p>
+                        <p className="text-xs text-gray-500">ID: {r.id}</p>
                       </div>
                     </div>
                   </td>
                   <td className="px-3 text-center text-gray-700">{r.type}</td>
                   <td className="px-3 text-center">
                     <span
-                      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${categoryStyle[r.cat]}`}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${categoryStyle[r.cat] ?? "bg-[#EAF2FC] text-[#1D6FE8]"}`}
                     >
                       {r.cat}
                     </span>
                   </td>
                   <td className="px-3 text-center text-gray-700">
-                    Sydney,
-                    <br />
-                    Australia
+                    <span className="line-clamp-2 max-w-[180px]">
+                      {r.location}
+                    </span>
                   </td>
                   <td className="px-3 text-center font-bold">{r.price}</td>
-                  <td className="px-3 text-center text-gray-700">4 Beds</td>
-                  <td className="px-3 text-center">
-                    <p className="text-sm font-bold">Kevin Jr.</p>
-                    <p className="text-xs text-gray-400">Elders Real Estate</p>
+                  <td className="px-3 text-center text-gray-700">
+                    {r.beds} Beds
                   </td>
                   <td className="px-3 text-center">
-                    <span className="whitespace-nowrap rounded-full bg-[#CFF5DD] px-3 py-1.5 text-xs font-bold text-[#16A34A]">
-                      Luxury Property
+                    <p className="text-sm font-bold">{r.agent || "—"}</p>
+                    <p className="text-xs text-gray-400">{r.agency}</p>
+                  </td>
+                  <td className="px-3 text-center">
+                    <span
+                      className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold capitalize ${r.status === "active" ? "bg-[#CFF5DD] text-[#16A34A]" : "bg-gray-100 text-gray-500"}`}
+                    >
+                      {r.status}
                     </span>
                   </td>
                   <td className="px-3 text-center">
@@ -330,11 +383,24 @@ export default function AdminPanelListings() {
                         alt="View"
                         className="h-7 w-auto cursor-pointer"
                       />
-                      <Image
-                        src={dotsicon}
-                        alt="More"
-                        className="h-6 w-auto cursor-pointer"
-                      />
+                      <div className="relative">
+                        <button
+                          aria-label="More"
+                          onClick={() => setMenu(menu === r.id ? null : r.id)}
+                        >
+                          <Image src={dotsicon} alt="" className="h-6 w-auto" />
+                        </button>
+                        {menu === r.id && (
+                          <div className="absolute right-0 z-10 w-32 rounded-lg bg-white py-1 text-left text-sm shadow-lg">
+                            <button
+                              onClick={() => remove(r)}
+                              className="block w-full px-3 py-2 text-left text-red-500 hover:bg-gray-50"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </td>
                 </tr>
@@ -344,7 +410,11 @@ export default function AdminPanelListings() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-gray-600">
-          <span>Showing 1 to {shown.length} of 32 leads</span>
+          <span>
+            Showing {filtered.length ? (page - 1) * PER_PAGE + 1 : 0} to{" "}
+            {(page - 1) * PER_PAGE + shown.length} of {filtered.length}{" "}
+            properties
+          </span>
           <div className="flex gap-2">
             <button
               onClick={() => setPage(Math.max(1, page - 1))}
@@ -352,7 +422,7 @@ export default function AdminPanelListings() {
             >
               <ChevronLeft className="size-4" />
             </button>
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 onClick={() => setPage(n)}
@@ -362,7 +432,7 @@ export default function AdminPanelListings() {
               </button>
             ))}
             <button
-              onClick={() => setPage(Math.min(3, page + 1))}
+              onClick={() => setPage(Math.min(pages, page + 1))}
               className="rounded border bg-white p-2"
             >
               <ChevronRight className="size-4" />

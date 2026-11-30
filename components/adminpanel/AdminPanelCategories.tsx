@@ -90,6 +90,12 @@ const readFiles = (fs: File[]) => Promise.all(fs.filter((f) => f.size).map(readF
 const apis: Record<string, { endpoints: Resource; fields: string[]; csv: string }> = {
   homepage: { endpoints: Endpoints.categories, fields: ["name", "description"], csv: "categories.csv" },
   language: { endpoints: Endpoints.languages, fields: ["language_name", "country_name"], csv: "languages.csv" },
+  // ponytail: body fields assumed (name, image, status); adjust if the backend differs
+  agency: { endpoints: Endpoints.agency, fields: ["name"], csv: "agencies.csv" },
+  broker: { endpoints: Endpoints.brokerages, fields: ["name", "percentage"], csv: "brokerages.csv" },
+  hotel: { endpoints: Endpoints.hotels, fields: ["name", "description"], csv: "hotels.csv" },
+  studentResidency: { endpoints: Endpoints.studentPartners, fields: ["name", "description"], csv: "student-partners.csv" },
+  commercial: { endpoints: Endpoints.commercialAgencies, fields: ["name", "description"], csv: "commercial-agencies.csv" },
 };
 
 const fromApi = (c: ApiCategory, id: number, group: string, fields: string[]): Category => ({

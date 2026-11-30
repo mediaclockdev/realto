@@ -28,7 +28,7 @@ const fail = (error: unknown) => ({
 });
 
 // Admin-managed lists share one CRUD shape: categories, languages, …
-export type Resource = (typeof Endpoints)["categories" | "languages"];
+export type Resource = (typeof Endpoints)["categories" | "languages" | "agency" | "brokerages" | "hotels" | "studentPartners" | "commercialAgencies"];
 const withId = (path: string, id: number | string) => path.replace(":id", String(id));
 const multipart = { headers: { "Content-Type": "multipart/form-data" } };
 
@@ -45,7 +45,7 @@ export async function listItems(r: Resource, search = ""): Promise<ApiResult<Api
   try {
     const body = (await axiosClient.get(r.list, { params: search ? { search } : {} })).data;
     const d = body?.data ?? body;
-    const list = Array.isArray(d) ? d : d?.data ?? d?.categories ?? d?.languages ?? [];
+    const list = Array.isArray(d) ? d : d?.data ?? d?.categories ?? d?.languages ?? d?.agencies ?? d?.agency ?? d?.brokerages ?? d?.hotels ?? d?.partners ?? d?.student_partners ?? d?.commercial_agencies ?? [];
     return { success: body?.success ?? true, data: list };
   } catch (error) {
     return fail(error);
@@ -62,7 +62,7 @@ export const deleteItem = (r: Resource, id: number | string) =>
   call(() => axiosClient.delete(withId(r.delete, id)));
 
 // Downloads the CSV the backend builds
-export async function exportItems(r: Resource, filename: string): Promise<ApiResult<never>> {
+export async function exportItems(r: { export: string }, filename: string): Promise<ApiResult<never>> {
   try {
     const res = await axiosClient.get(r.export, { responseType: "blob" });
     const a = document.createElement("a");

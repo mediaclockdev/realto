@@ -34,8 +34,8 @@ axiosClient.interceptors.response.use(
     if (error.response) {
       const status = error.response.status;
 
-      if (status === 401) {
-        console.warn("Unauthorized! Redirecting to login...");
+      if (status === 401 || status === 403) {
+        console.warn(`${status}! Redirecting to login...`);
         if (typeof window !== "undefined") {
           // admins sign in on their own page; a failed sign-in shouldn't reload the login page
           const { pathname } = window.location;
@@ -45,10 +45,6 @@ axiosClient.interceptors.response.use(
             window.location.href = login;
           }
         }
-      }
-
-      if (status === 403) {
-        console.error("Forbidden! You don't have access to this resource.");
       }
     }
     return Promise.reject(error);

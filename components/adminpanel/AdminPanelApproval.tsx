@@ -1,6 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { isAxiosError } from "axios";
+import axiosClient from "@/lib/api/axiosClient";
+import { Endpoints } from "@/lib/api/Endpoints";
+import { toRow, type ApiProperty, type Row } from "./AdminPanelListings";
 import Image from "next/image";
 import {
   Check,
@@ -70,31 +74,59 @@ const categoryStyle: Record<string, string> = {
   "Student Res  idency": "bg-[#FDE0E0] text-[#B42318]",
 };
 
-const seed = [
-  ["LuxuryOcean View Villa", "Rent", "Luxury Property"],
-  ["Green Valley Land", "Buy", "Land"],
-  ["Modern Luxury Apartment", "Buy", "Commercial"],
-  ["Modern Luxury Apartment", "Buy", "Flatmates"],
-  ["Modern Luxury Apartment", "Buy", "Student Residency"],
-  ["LuxuryOcean View Villa", "Rent", "Luxury Property"],
-  ["Green Valley Land", "Buy", "Land"],
-  ["Modern Luxury Apartment", "Buy", "Commercial"],
-  ["Modern Luxury Apartment", "Buy", "Flatmates"],
-  ["Modern Luxury Apartment", "Buy", "Student Residency"],
-].map(([title, type, cat], id) => ({ id, title, type, cat }));
+const PER_PAGE = 10;
+const errMsg = (e: unknown) =>
+  (isAxiosError(e) && e.response?.data?.message) || "Action failed";
 
 const filters = ["Property Type", "Category", "Location", "Agent"];
 const columns = ["Property", "Type", "Category", "Location", "Agent", "Action"];
 
 export default function AdminPanelApproval() {
-  const [rows, setRows] = useState(seed);
+  const [rows, setRows] = useState<Row[]>([]);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  const shown = rows.filter((r) =>
-    r.title.toLowerCase().includes(q.toLowerCase()),
+  const [error, setError] = useState("");
+  const load = () =>
+    axiosClient
+      // ponytail: fetches up to 1000 and pages in the browser; switch to server page/limit/search past that
+      .get(Endpoints.adminProperties.list, {
+        params: { status: "pending", limit: 1000, sort: "newest" },
+      })
+      .then((r) => setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
+      .catch((e) => setError(errMsg(e)));
+  useEffect(() => {
+    load();
+  }, []);
+  const needle = q.trim().toLowerCase();
+  const filtered = rows.filter(
+    (r) =>
+      !needle ||
+      `${r.id} ${r.title} ${r.location} ${r.cat} ${r.agent}`
+        .toLowerCase()
+        .includes(needle),
   );
-  // ponytail: approve/reject only drops the row locally; wire to API when available
-  const remove = (id: number) => setRows((rs) => rs.filter((r) => r.id !== id));
+  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const shown = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const decide = async (r: Row, action: "approve" | "reject") => {
+    let body;
+    if (action === "reject") {
+      const reason = prompt(`Reason for rejecting "${r.title}"?`);
+      if (reason === null) return;
+      // ponytail: reject body assumed { reason }; adjust if backend uses another key
+      body = { reason };
+    }
+    try {
+      await axiosClient.post(
+        Endpoints.adminProperties[action].replace(":id", String(r.id)),
+        body,
+      );
+      setError("");
+      setRows((rs) => rs.filter((x) => x.id !== r.id));
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  };
 
   return (
     <div className="space-y-5 text-gray-900">
@@ -157,8 +189,9 @@ export default function AdminPanelApproval() {
           <FilterPill
             icon={<RotateCcw className="size-4" />}
             onClick={() => {
-              setRows(seed);
               setQ("");
+              setPage(1);
+              load();
             }}
           >
             Reset
@@ -168,7 +201,10 @@ export default function AdminPanelApproval() {
           >
             <input
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
               placeholder="Type to search"
               className="w-full bg-transparent font-TimesNewRoman text-lg italic outline-none placeholder:text-gray-400"
             />
@@ -176,6 +212,7 @@ export default function AdminPanelApproval() {
           </label>
         </div>
 
+        {error && <p className="mt-3 text-sm text-red-500">{error}</p>}
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[900px] text-left">
             <thead className="bg-[#EAF2FC] text-sm font-semibold text-[#0A7BD6]">
@@ -194,23 +231,43 @@ export default function AdminPanelApproval() {
               </tr>
             </thead>
             <tbody>
+              {shown.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={columns.length}
+                    className="py-8 text-center text-gray-400"
+                  >
+                    No listings awaiting approval
+                  </td>
+                </tr>
+              )}
               {shown.map((r) => (
                 <tr key={r.id} className="border-b border-gray-100">
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-3">
                       <CheckCircle2 className="size-5 shrink-0 fill-green-500 text-white" />
-                      <Image
-                        src={propertyimg}
-                        alt=""
-                        className="h-16 w-20 rounded object-cover"
-                      />
+                      {r.img ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={r.img}
+                          alt=""
+                          className="h-16 w-20 rounded object-cover"
+                        />
+                      ) : (
+                        <Image
+                          src={propertyimg}
+                          alt=""
+                          className="h-16 w-20 rounded object-cover"
+                        />
+                      )}
                       <div>
                         <p className="text-lg font-semibold leading-tight">
                           {r.title}
                         </p>
-                        <p className="text-xs text-gray-500">ID: PRP000124</p>
+                        <p className="text-xs text-gray-500">ID: {r.id}</p>
                         <p className="text-xs text-gray-600">
-                          4 Beds | 3 Baths | 2,500 sqft
+                          {r.beds} Beds | {r.baths} Baths
+                          {r.area && ` | ${r.area} sqft`}
                         </p>
                       </div>
                     </div>
@@ -218,30 +275,30 @@ export default function AdminPanelApproval() {
                   <td className="px-3 text-center text-gray-700">{r.type}</td>
                   <td className="px-3 text-center">
                     <span
-                      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${categoryStyle[r.cat]}`}
+                      className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${categoryStyle[r.cat] ?? "bg-[#EAF2FC] text-[#1D6FE8]"}`}
                     >
                       {r.cat}
                     </span>
                   </td>
                   <td className="px-3 text-center text-gray-700">
-                    Sydney,
-                    <br />
-                    Australia
+                    <span className="line-clamp-2 max-w-[180px]">
+                      {r.location}
+                    </span>
                   </td>
                   <td className="px-3 text-center">
-                    <p className="text-sm font-bold">Kevin Jr.</p>
-                    <p className="text-xs text-gray-400">Elders Real Estate</p>
+                    <p className="text-sm font-bold">{r.agent || "—"}</p>
+                    <p className="text-xs text-gray-400">{r.agency}</p>
                   </td>
                   <td className="px-3">
                     <div className="flex items-center justify-center gap-4 font-semibold">
                       <button
-                        onClick={() => remove(r.id)}
+                        onClick={() => decide(r, "approve")}
                         className="flex cursor-pointer items-center gap-1 text-green-600"
                       >
                         <Check className="size-4" /> Approve
                       </button>
                       <button
-                        onClick={() => remove(r.id)}
+                        onClick={() => decide(r, "reject")}
                         className="flex cursor-pointer items-center gap-1 text-red-600"
                       >
                         <X className="size-4" /> Reject
@@ -256,7 +313,10 @@ export default function AdminPanelApproval() {
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-gray-600">
-          <span>Showing 1 to {shown.length} of 32 leads</span>
+          <span>
+            Showing {filtered.length ? (page - 1) * PER_PAGE + 1 : 0} to{" "}
+            {(page - 1) * PER_PAGE + shown.length} of {filtered.length} listings
+          </span>
           <div className="flex gap-2">
             <button
               onClick={() => setPage(Math.max(1, page - 1))}
@@ -264,7 +324,7 @@ export default function AdminPanelApproval() {
             >
               <ChevronLeft className="size-4" />
             </button>
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 onClick={() => setPage(n)}
@@ -274,7 +334,7 @@ export default function AdminPanelApproval() {
               </button>
             ))}
             <button
-              onClick={() => setPage(Math.min(3, page + 1))}
+              onClick={() => setPage(Math.min(pages, page + 1))}
               className="rounded border bg-white p-2"
             >
               <ChevronRight className="size-4" />
