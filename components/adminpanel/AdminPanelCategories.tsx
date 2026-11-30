@@ -11,7 +11,6 @@ import { Endpoints } from "@/lib/api/Endpoints";
 import {
   categoryImages, createItem, deleteItem, exportItems, listItems, updateItem, type ApiCategory, type Resource,
 } from "@/lib/api/categories";
-import { studentResidencyCitiesData } from "@/lib/student-residency/popular-cities-data";
 import aussie from "@/public/aussieBank.webp";
 import nab from "@/public/nabbank.webp";
 import anz from "@/public/anzbank.webp";
@@ -60,8 +59,6 @@ const row = (group: string, name: string, img: StaticImageData | string, ...extr
 const seed: Category[] = [
   // same tiles (and every image) the homepage shows
   ...categoryItems.map((t) => ({ group: "homepage", name: t.title, images: t.imgs.map((i) => i.src), extras: [""] })),
-  ...Object.entries(studentResidencyCitiesData).map(([city, ps]) =>
-    row("cities", city, ps[0].img, `$${Math.min(...ps.map((x) => x.price))}`)),
   row("broker", "Aussie", aussie, "6.94% p.a."), row("broker", "NAB", nab, "6.94% p.a."),
   row("broker", "ANZ", anz, "6.94% p.a."), row("broker", "Commonwealth Bank", cba, "6.94% p.a."),
   row("broker", "Westpac", westpac, "6.94% p.a."),

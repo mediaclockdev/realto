@@ -1,5 +1,17 @@
 @import "tailwindcss";
 
+/* Tailwind v4 gives buttons the default arrow; in the base layer so cursor-* classes still win */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  input:is([type="submit"], [type="button"], [type="reset"]):not(:disabled),
+  input[type="file"]:not(:disabled),
+  ::file-selector-button {
+    cursor: pointer;
+  }
+}
+
 :root {
   --background: #f6f6f6;
   --foreground: #171717;

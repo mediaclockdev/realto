@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Search, Bell, Menu, X } from "lucide-react";
+import LogoutButton from "@/components/LogoutButton";
 import realtoLogo from "@/public/Realto Logo - 1.webp";
 import searchFlag from "@/public/austrilaflag.svg";
 import agentAvatarThumb from "@/public/emilyrodriguez.jpg";
@@ -116,6 +117,7 @@ export default function UserPanelLayout({
                 </Link>
               );
             })}
+            <LogoutButton />
           </nav>
         </div>
 
