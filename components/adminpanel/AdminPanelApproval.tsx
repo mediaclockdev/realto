@@ -34,37 +34,18 @@ const GOLD_BORDER = {
 };
 const goldBtn = `flex items-center gap-2 rounded-xl border-2 border-transparent px-3 py-1.5 font-semibold text-[#E1AB18] ${SOFT_SHADOW}`;
 
-// ponytail: static demo data, swap for an admin approval API when it exists
-const stats = [
-  {
-    label: "Pending Approval",
-    value: "320",
-    change: "22%",
-    Icon: pendingapprovalicon,
-    color: "text-[#E1AB18]",
-  },
-  {
-    label: "Approved",
-    value: "1,250",
-    change: "20%",
-    Icon: approvedicon,
-    color: "text-green-600",
-  },
-  {
-    label: "Rejected",
-    value: "180",
-    change: "20%",
-    Icon: rejectedapprovalicon,
-    color: "text-red-600",
-  },
-  {
-    label: "Approval Rate",
-    value: "87%",
-    change: "20%",
-    Icon: approvaldate,
-    color: "text-[#0496FF]",
-  },
+const statCards = [
+  { label: "Pending Approval", key: "pending_approval", Icon: pendingapprovalicon },
+  { label: "Approved", key: "approved", Icon: approvedicon },
+  { label: "Rejected", key: "rejected", Icon: rejectedapprovalicon },
+  { label: "Approval Rate", key: "approval_rate", Icon: approvaldate },
 ];
+type Stat = {
+  formatted_value?: string;
+  change?: string;
+  is_increase?: boolean;
+  change_type?: string;
+};
 
 const categoryStyle: Record<string, string> = {
   "Luxury Property": "bg-[#FFF4D6] text-[#C99A10]",
@@ -94,8 +75,15 @@ export default function AdminPanelApproval() {
       })
       .then((r) => setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
       .catch((e) => setError(errMsg(e)));
+  const [stats, setStats] = useState<Record<string, Stat>>({});
+  const loadStats = () =>
+    axiosClient
+      .get(Endpoints.adminProperties.approvalStats)
+      .then((r) => setStats(r.data?.data ?? {}))
+      .catch((e) => setError(errMsg(e)));
   useEffect(() => {
     load();
+    loadStats();
   }, []);
   const needle = q.trim().toLowerCase();
   const filtered = rows.filter(
@@ -123,6 +111,7 @@ export default function AdminPanelApproval() {
       );
       setError("");
       setRows((rs) => rs.filter((x) => x.id !== r.id));
+      loadStats();
     } catch (e) {
       setError(errMsg(e));
     }
@@ -145,7 +134,7 @@ export default function AdminPanelApproval() {
       </div>
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, change, Icon, color }) => (
+        {statCards.map(({ label, key, Icon }) => (
           <div
             key={label}
             className={`flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#DCEBFF] to-[#EEF1FB] p-3 ${SOFT_SHADOW}`}
@@ -153,14 +142,16 @@ export default function AdminPanelApproval() {
             <Image
               src={Icon}
               alt="icons"
-              className={`size-12 shrink-0 ${color}`}
+              className="size-12 shrink-0"
             />
             <div>
               <p className="text-lg font-semibold text-[#0496FF]">{label}</p>
-              <p className="mt-1 text-2xl font-bold">{value}</p>
+              <p className="mt-1 text-2xl font-bold">{stats[key]?.formatted_value ?? "—"}</p>
               <p className="mt-1 flex items-center gap-3 text-sm text-gray-500">
-                <span className="rounded bg-white px-2 py-0.5 font-semibold text-green-600">
-                  ↑ {change}
+                <span
+                  className={`rounded bg-white px-2 py-0.5 font-semibold ${stats[key]?.change_type === "neutral" ? "text-gray-500" : stats[key]?.is_increase === false ? "text-red-500" : "text-green-600"}`}
+                >
+                  {stats[key]?.change ?? "—"}
                 </span>
                 vs last month
               </p>
@@ -192,6 +183,7 @@ export default function AdminPanelApproval() {
               setQ("");
               setPage(1);
               load();
+              loadStats();
             }}
           >
             Reset

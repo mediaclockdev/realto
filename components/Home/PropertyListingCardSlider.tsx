@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { isApiListing } from "@/lib/properties/api";
 import type { ListingVariant } from "@/lib/listings/types";
 import type { ListingProperty } from "@/lib/properties/types";
 import PropertyListingCard from "@/components/PropertyListing/PropertyListingCard";
@@ -58,7 +59,8 @@ const PropertyListingCardSlider = ({
                   `/property/${property.id}?listingVariant=${listingVariant}`,
                 )
               }
-              isLastItem={index === properties.length - 1}
+              // "See more" covers the whole card, so never put it over a real listing
+              isLastItem={index === properties.length - 1 && !isApiListing(property.id)}
               onSeeMore={() =>
                 router.push(
                   listingVariant === "rent"

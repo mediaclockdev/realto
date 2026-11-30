@@ -22,6 +22,7 @@ import email from "@/public/rentmailicon.svg";
 import landliked from "@/public/landlikedicon.svg";
 import landlike from "@/public/landlikeicon.svg";
 
+import { isApiListing } from "@/lib/properties/api";
 import BuyPropertyCard from "./BuyPropertyCard";
 import {
   Tooltip,
@@ -301,9 +302,7 @@ const PropertyListingCard: React.FC<PropertyListingCardProps> = ({
 
                       <p className="font-amasis text-base font-semibold text-[#343434]">
                         {property.time}
-                        <span className="font-amasis text-xs font-semibold ml-1">
-                          am
-                        </span>
+                        {!isApiListing(property.id) && <span className="font-amasis text-xs font-semibold ml-1">am</span>}
                       </p>
                     </div>
                   </div>

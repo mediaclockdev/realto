@@ -40,6 +40,7 @@ const MarqueeCards: React.FC<MarqueeCardsProps> = ({
               alt="marquee item"
               width={imageWidth}
               height={imageHeight}
+              unoptimized={typeof item.src === "string"}
               className="object-contain"
             />
 

@@ -1,6 +1,6 @@
 import React from "react";
 import Link from "next/link";
-import MarqueeCards from "../ui/MarqueeCards";
+import SavedMarquee from "../ui/SavedMarquee";
 import sheraton from "../../public/sheraton.svg";
 import movenpick from "../../public/movenpick.svg";
 import marriott from "../../public/marriott.svg";
@@ -25,7 +25,7 @@ import pullman from "../../public/pullman.svg";
 import mercure from "../../public/mercure.svg";
 import yehs from "../../public/yehs.svg";
 import theritzcarlton from "../../public/theritzcarlton.svg";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import backgroundimg from "@/public/homepageheadingbackground.svg";
 import heading from "@/public/homepageheadingicons/hotelroombooking.svg";
 
@@ -37,31 +37,31 @@ const HotelLogos = ({
   headingColor = "text-black",
   pillHeading = false,
 }: HotelLogosProps) => {
-  const franchise = [
-    sheraton,
-    movenpick,
-    marriott,
-    holidayinn,
-    crownplaza,
-    ibis,
-    sofitel,
-    sebel,
-    meriton,
-    novotel,
-    fourseasons,
-    intercontinental,
-    rydges,
-    grandhyatt,
-    langham,
-    atlantis,
-    hilton,
-    mantra,
-    oaks,
-    lemeridien,
-    pullman,
-    mercure,
-    yehs,
-    theritzcarlton,
+  const franchise: [string, StaticImageData][] = [
+    ["Sheraton", sheraton],
+    ["Movenpick", movenpick],
+    ["Marriott", marriott],
+    ["Holiday Inn", holidayinn],
+    ["Crowne Plaza", crownplaza],
+    ["Ibis", ibis],
+    ["Sofitel", sofitel],
+    ["The Sebel", sebel],
+    ["Meriton", meriton],
+    ["Novotel", novotel],
+    ["Four Seasons", fourseasons],
+    ["Intercontinental", intercontinental],
+    ["Rydges", rydges],
+    ["Grand Hyatt", grandhyatt],
+    ["Langham", langham],
+    ["Atlantis", atlantis],
+    ["Hilton", hilton],
+    ["Mantra", mantra],
+    ["Oaks", oaks],
+    ["Le Meridien", lemeridien],
+    ["Pullman", pullman],
+    ["Mercure", mercure],
+    ["Yehs", yehs],
+    ["The Ritz-Carlton", theritzcarlton],
   ];
   return (
     <div className="max-w-screen-2xl mx-auto px-5 py-5 ">
@@ -93,7 +93,7 @@ const HotelLogos = ({
           </Link>
         </div>
       )}
-      <MarqueeCards items={franchise} speed="fast" />
+      <SavedMarquee source="hotels" logos={franchise} />
     </div>
   );
 };

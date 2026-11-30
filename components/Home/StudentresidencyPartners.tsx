@@ -4,23 +4,23 @@ import partner2 from "../../public/partner2.svg";
 import partner3 from "../../public/partner3.svg";
 import partner4 from "../../public/partner4.svg";
 import partner5 from "../../public/partner5.svg";
-import MarqueeCards from "../ui/MarqueeCards";
-import Image from "next/image";
+import SavedMarquee from "../ui/SavedMarquee";
+import Image, { type StaticImageData } from "next/image";
 import backgroundimg from "@/public/homepageheadingbackground1.svg";
 import student from "@/public/homepagestudenticon.svg";
 import heading from "@/public/homepageheadingicons/studentresidency.svg";
 
-const partners = [
-  partner1,
-  partner2,
-  partner3,
-  partner4,
-  partner5,
-  partner1,
-  partner2,
-  partner3,
-  partner4,
-  partner5,
+const partners: [string, StaticImageData][] = [
+  ["Partner 1", partner1],
+  ["Partner 2", partner2],
+  ["Partner 3", partner3],
+  ["Partner 4", partner4],
+  ["Partner 5", partner5],
+  ["Partner 1", partner1],
+  ["Partner 2", partner2],
+  ["Partner 3", partner3],
+  ["Partner 4", partner4],
+  ["Partner 5", partner5],
 ];
 
 const StudentresidencyPartners = () => {
@@ -35,7 +35,7 @@ const StudentresidencyPartners = () => {
         </div>
       </div>
 
-      <MarqueeCards items={partners} speed="fast" />
+      <SavedMarquee source="studentPartners" logos={partners} />
     </div>
   );
 };

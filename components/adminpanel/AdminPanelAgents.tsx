@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useCloseMenu } from "./useCloseMenu";
 import Image from "next/image";
 import {
   ChevronDown,
@@ -105,6 +106,8 @@ export default function AdminPanelAgents() {
   const [stats, setStats] = useState<Record<string, Stat>>({});
   const [search, setSearch] = useState("");
   const [menu, setMenu] = useState<Row["id"] | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  useCloseMenu(menu !== null, closeMenu);
   const [error, setError] = useState("");
 
   const load = async () => {
@@ -347,7 +350,7 @@ export default function AdminPanelAgents() {
                     <p className="font-semibold">{r.joined}</p>
                     <p className="text-xs text-gray-400">{r.time}</p>
                   </td>
-                  <td className="relative px-3">
+                  <td data-menu className="relative px-3">
                     <button
                       aria-label="Actions"
                       onClick={() => setMenu(menu === r.id ? null : r.id)}

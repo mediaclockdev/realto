@@ -3,6 +3,7 @@
 import React, { useRef } from "react";
 import { ChevronRight, ChevronLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { isApiListing } from "@/lib/properties/api";
 import type { ListingVariant } from "@/lib/listings/types";
 import type { BuyPropertyCardItem } from "@/lib/property-cards/types";
 import BuyPropertyCard from "@/components/PropertyListing/BuyPropertyCard";
@@ -84,7 +85,8 @@ export const PropertySlider: React.FC<PropertySliderProps> = ({
               hoverBorderGradient: property.hoverBorderGradient,
             }}
 
-            isLastItem={index === properties.length - 1}
+            // "See more" covers the whole card, so never put it over a real listing
+              isLastItem={index === properties.length - 1 && !isApiListing(property.id)}
             onSeeMore={() => router.push(`/propertyListingpage`)}
             onClick={() => {
               if (onPropertyClick) {

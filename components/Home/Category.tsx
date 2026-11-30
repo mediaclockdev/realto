@@ -6,18 +6,18 @@ import agent2 from "../../public/agentimg3.jpg";
 import airbnb from "../../public/airbnbimg1.jpg";
 import airbnb1 from "../../public/airbnbimg2.jpg";
 
-import buy from "../../public/buyimg1.jpg";
-import buy1 from "../../public/buyimg2.png";
+import buy from "../../public/buyimg1.webp";
+import buy1 from "../../public/buyimg2.webp";
 
 import rent from "../../public/rentimg1.jpg";
 import rent1 from "../../public/rentimg2.jpg";
 import rent2 from "../../public/rentimg3.jpg";
 import rent3 from "../../public/rentimg4.jpg";
-import hotel from "../../public/hotelimg1.jpg";
-import hotel1 from "../../public/hotelimg2.jpg";
-import hotel3 from "../../public/hotel3.jpeg";
-import hotel4 from "../../public/hotel4.jpeg";
-import hotel5 from "../../public/hotel5.jpeg";
+import hotel from "../../public/hotelimg1.webp";
+import hotel1 from "../../public/hotelimg2.webp";
+import hotel3 from "../../public/hotel3.webp";
+import hotel4 from "../../public/hotel4.webp";
+import hotel5 from "../../public/hotel5.webp";
 import student from "../../public/studentresidencyimg1.jpg";
 import student1 from "../../public/studentresidencyimg2.jpg";
 import student2 from "../../public/studentresidencyimg3.jpg";
@@ -33,7 +33,7 @@ import Link from "next/link";
 import { useRef, useState, useEffect } from "react";
 import { type StaticImageData } from "next/image";
 import { categoryImages, listCategories } from "@/lib/api/categories";
-import land from "../../public/land.svg";
+import land from "../../public/land.webp";
 import land1 from "../../public/landimg1.jpg";
 import land2 from "../../public/landimg2.jpg";
 import land3 from "../../public/landimg3.jpg";
@@ -70,6 +70,12 @@ export const categoryItems = [
   },
 ];
 
+// Categories always show in the categoryItems order; any other category goes last
+export const categoryOrder = (name: string) => {
+  const i = categoryItems.findIndex((t) => t.title.toLowerCase() === name.trim().toLowerCase());
+  return i < 0 ? categoryItems.length : i;
+};
+
 const Features = () => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // Tiles managed in the admin panel; built-in tiles until the API has any
@@ -84,7 +90,8 @@ const Features = () => {
           href: categoryItems.find((t) => t.title.toLowerCase() === c.name.toLowerCase())?.href ?? "#",
           title: c.name,
         }))
-        .filter((t) => t.imgs.length);
+        .filter((t) => t.imgs.length)
+        .sort((a, b) => categoryOrder(a.title) - categoryOrder(b.title));
       if (tiles.length) setItems(tiles);
     });
   }, []);

@@ -127,6 +127,13 @@ export const Endpoints = {
     export: "/api/properties/export",
     list: "/api/admin/properties",
     stats: "/api/admin/properties/stats",
+    approvalStats: "/api/admin/properties/approvals/stats",
+  },
+  adminCustomers: {
+    list: "/api/admin/customers",
+    agents: "/api/admin/customers/:id/agents",
+    status: "/api/admin/customers/:id/status",
+    delete: "/api/admin/customers/:id",
   },
   adminAgents: {
     list: "/api/agents/users",

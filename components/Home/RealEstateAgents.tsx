@@ -1,6 +1,6 @@
 "use client";
 import raywhite from "../../public/raywhite.svg";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import bengiang from "../../public/bengiang.svg";
 import century from "../../public/century21.svg";
 import rw from "../../public/r&w.svg";
@@ -24,34 +24,34 @@ import bobb from "../../public/bobbestate.svg";
 import pace from "../../public/pace.svg";
 import rainehorne from "../../public/rainehorne.svg";
 import elder from "../../public/elderrealestate.svg";
-import MarqueeCards from "../ui/MarqueeCards";
+import SavedMarquee from "../ui/SavedMarquee";
 import heading from "@/public/homepageheadingicons/realestateagency.svg";
 
-const partners = [
-  raywhite,
-  bengiang,
-  century,
-  rw,
-  sp,
-  mcgrath,
-  savills,
-  wiseberry,
-  prd,
-  richard,
-  ljhooker,
-  firstnational,
-  belle,
-  ronis,
-  harcourts,
-  quest,
-  combined,
-  professional,
-  infinity,
-  aria,
-  bobb,
-  pace,
-  rainehorne,
-  elder,
+const partners: [string, StaticImageData][] = [
+  ["Ray White", raywhite],
+  ["Ben Giang", bengiang],
+  ["Century 21", century],
+  ["Richardson & Wrench", rw],
+  ["SP Partners", sp],
+  ["McGrath", mcgrath],
+  ["Savills", savills],
+  ["Wiseberry", wiseberry],
+  ["PRD", prd],
+  ["Richard Matthews", richard],
+  ["LJ Hooker", ljhooker],
+  ["First National", firstnational],
+  ["Belle", belle],
+  ["Ronis Real Estate", ronis],
+  ["Harcourts", harcourts],
+  ["Quest Real Estate", quest],
+  ["Combined Commercial", combined],
+  ["Professionals", professional],
+  ["Infinity Real Estate", infinity],
+  ["Aria", aria],
+  ["Bobb Estate", bobb],
+  ["Pace", pace],
+  ["Raine & Horne", rainehorne],
+  ["Elders Real Estate", elder],
 ];
 
 export default function RealEstateAgents({
@@ -64,7 +64,7 @@ export default function RealEstateAgents({
       <div className="flex justify-center mb-4">
         <Image src={heading} alt="heading " />
       </div>
-      <MarqueeCards items={partners} speed="fast" />
+      <SavedMarquee source="agency" logos={partners} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useCloseMenu } from "./useCloseMenu";
 import axiosClient from "@/lib/api/axiosClient";
 import { Endpoints } from "@/lib/api/Endpoints";
 import {
@@ -111,6 +112,8 @@ export default function AdminPanelListings() {
   const [rows, setRows] = useState<Row[]>([]);
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState<Row["id"] | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  useCloseMenu(menu !== null, closeMenu);
   const [error, setError] = useState("");
   const remove = async (r: Row) => {
     setMenu(null);
@@ -383,7 +386,7 @@ export default function AdminPanelListings() {
                         alt="View"
                         className="h-7 w-auto cursor-pointer"
                       />
-                      <div className="relative">
+                      <div data-menu className="relative">
                         <button
                           aria-label="More"
                           onClick={() => setMenu(menu === r.id ? null : r.id)}

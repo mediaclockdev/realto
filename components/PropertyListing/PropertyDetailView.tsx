@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { isApiListing } from "@/lib/properties/api";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ListingVariant } from "@/lib/listings/types";
@@ -99,6 +100,8 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
   onBack,
   listingVariant = "buy",
 }) => {
+  // Real listings show only what the API returns, never the sample text below
+  const isReal = isApiListing(property.id);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   const nextImage = () => {
@@ -428,10 +431,13 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
                   </h2>
 
                   {/* phone number */}
-                  <p className="text-sm text-gray-500">+614578912305</p>
+                  <p className="text-sm text-gray-500">
+                    {isReal ? property.agentPhone : "+614578912305"}
+                  </p>
 
                   {/* Stars */}
 
+{!isReal && (<>
                   {/* Social Icons */}
                   <div className="my-2">
                     <SocialIcons />
@@ -444,6 +450,7 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
                       className="size-1/2 lg:size-auto"
                     />{" "}
                   </div>
+</>)}
                 </div>
               </div>
             </div>
@@ -484,15 +491,31 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
             Property description
           </h2>
           <p className="text-gray-600 leading-relaxed font-TimesNewRoman text-lg">
+{isReal ? property.description || "No description provided." : (<>
             This architecturally designed development offers an sophisticated
             retreat, just 5km from the Sydney CBD. Bathed in natural light, the
             spacious open-plan living and dining areas flow effortlessly onto a
             private balcony with city views. Featuring a gourmet Caesarstone
             kitchen with Smeg appliances, and a luxurious master suite, this
             property is the epitome of comfort and style.
+</>)}
           </p>
         </div>
 
+        {isReal && !!property.amenities?.length && (
+          <div className="bg-white px-6 py-5 rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="text-xl font-bold mb-4 font-amasis text-[#111827]">Amenities & Facilities</h2>
+            <ul className="flex flex-wrap gap-2">
+              {property.amenities.map((name) => (
+                <li key={name} className="rounded-full bg-[#F0F0F0] px-4 py-2 font-semibold text-[#343434]">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {!isReal && (<>
         {/* Amenities & Facilities */}
         <div
           className="bg-white px-6 py-5 rounded-2xl shadow-sm border border-gray-100 relative group overflow-hidden"
@@ -628,6 +651,7 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
             </p>
           </div>
         </div>
+        </>)}
       </div>
     </div>
   );

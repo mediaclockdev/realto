@@ -5,6 +5,7 @@ import {
   getPropertyById,
   getRelatedProperties,
 } from "@/lib/properties/repository";
+import { getApiProperty, isApiListing, toListing, variantOf } from "@/lib/properties/api";
 import type { ListingVariant } from "@/lib/listings/types";
 
 type PageProps = {
@@ -14,6 +15,17 @@ type PageProps = {
 
 const page = async ({ params, searchParams }: PageProps) => {
   const { id } = await params;
+  if (isApiListing(id)) {
+    const live = await getApiProperty(id);
+    if (!live) notFound();
+    return (
+      <PropertyDetailPage
+        property={toListing(live)}
+        relatedProperties={[]}
+        listingMeta={getPropertyListingMeta(variantOf(live))}
+      />
+    );
+  }
   const resolvedSearchParams = (await searchParams) ?? {};
   const listingVariant =
     resolvedSearchParams.listingVariant === "rent"

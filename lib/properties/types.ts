@@ -29,6 +29,9 @@ export interface ListingProperty {
   likedIcon?: ImageSource;
   hoverBorderGradient?: string;
   detailHref?: string;
+  // set on real (API) listings only
+  description?: string;
+  amenities?: string[];
 
   thumbnail: ImageSource[];
   socials: ImageSource[];

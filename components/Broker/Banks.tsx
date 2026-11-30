@@ -1,5 +1,8 @@
+"use client";
+
 import React from "react";
 import Image, { StaticImageData } from "next/image";
+import { mergeSaved, useSaved } from "@/lib/mergeSaved";
 import anzbank from "../../public/anzbank.svg";
 import aussiebank from "../../public/aussieBank.svg";
 import nabbank from "../../public/nabbank.svg";
@@ -30,12 +33,16 @@ interface BanksProps {
   pillHeading?: boolean;
 }
 
+type Bank = { name: string; icon: string | StaticImageData; interest: string };
+// "6.94" → "6.94% p.a."; text that already has a unit is kept
+const rate = (v: unknown) => (/^[\d.]+$/.test(String(v)) ? `${v}% p.a.` : String(v));
+
 const Banks = ({
   heading = "Brokerage & Banks",
   headingImage,
   pillHeading = false,
 }: BanksProps) => {
-  const bank = [
+  const builtIn: Bank[] = [
     { name: "Aussie", icon: aussiebank, interest: "6.94% p.a.%" },
     { name: "Nab bank", icon: nabbank, interest: "6.94% p.a.%" },
     {
@@ -77,6 +84,12 @@ const Banks = ({
     },
     { name: "Tassie Home Loans", icon: tassie, interest: "6.94% p.a.%" },
   ];
+  const bank = mergeSaved(builtIn, useSaved("brokerages"), (row, image, old) => {
+    const icon = image ?? old?.icon;
+    return icon
+      ? { name: row.name, icon, interest: row.percentage ? rate(row.percentage) : (old?.interest ?? "") }
+      : null;
+  });
 
   return (
     <div className="max-w-screen-2xl mx-auto px-5 py-5 overflow-hidden">
@@ -120,7 +133,13 @@ const Banks = ({
               className="logo-item flex flex-col items-center justify-between gap-3 px-6"
             >
               <div className="flex items-center justify-center w-[160px] h-[80px] relative">
-                <Image src={logo.icon} alt={logo.name} fill className="" />
+                <Image
+                  src={logo.icon}
+                  alt={logo.name}
+                  fill
+                  unoptimized={typeof logo.icon === "string"}
+                  className="object-contain"
+                />
               </div>
 
               <p className="text-sm text-black font-poppins font-normal whitespace-nowrap text-center">

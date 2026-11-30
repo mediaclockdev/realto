@@ -1,32 +1,33 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
+import { mergeSaved, useSaved } from "@/lib/mergeSaved";
 
-import indianflag from "../../public/India.svg";
-import koreanflag from "../../public/koreanflag.svg";
-import franceflag from "../../public/Franceflag.svg";
-import chinaflag from "../../public/chinaflag.svg";
-import israelflag from "../../public/israelflag.svg";
+import indianflag from "../../public/India.webp";
+import koreanflag from "../../public/koreanflag.webp";
+import franceflag from "../../public/Franceflag.webp";
+import chinaflag from "../../public/chinaflag.webp";
+import israelflag from "../../public/israelflag.webp";
 import world from "../../public/languageworld.svg";
-import greek from "../../public/greek.svg";
-import pakistan from "../../public/pakistan.svg";
-import serbia from "../../public/serbia.svg";
-import Iran from "../../public/iranflag.svg";
-import spanish from "../../public/spain.svg";
-import fijian from "../../public/fijian.svg";
-import indonesia from "../../public/indonesianflag.svg";
-import italy from "../../public/italy.svg";
-import japan from "../../public/japan.svg";
-import russia from "../../public/russianflag.svg";
-import vietnam from "../../public/vietnam.svg";
-import lebanese from "../../public/lebanese.svg";
-import netherlands from "../../public/netherlands.svg";
-import turkish from "../../public/turkish.svg";
-import australia from "../../public/austrilaflag.svg";
-import thailand from "../../public/thailandflag.svg";
-import germany from "../../public/germanyflag.svg";
-import philippines from "../../public/Philippineflag.svg";
+import greek from "../../public/greek.webp";
+import pakistan from "../../public/pakistan.webp";
+import serbia from "../../public/serbia.webp";
+import Iran from "../../public/iranflag.webp";
+import spanish from "../../public/spain.webp";
+import fijian from "../../public/fijian.webp";
+import indonesia from "../../public/indonesianflag.webp";
+import italy from "../../public/italy.webp";
+import japan from "../../public/japan.webp";
+import russia from "../../public/russianflag.webp";
+import vietnam from "../../public/vietnam.webp";
+import lebanese from "../../public/lebanese.webp";
+import netherlands from "../../public/netherlands.webp";
+import turkish from "../../public/turkish.webp";
+import australia from "../../public/austrilaflag.webp";
+import thailand from "../../public/thailandflag.webp";
+import germany from "../../public/germanyflag.webp";
+import philippines from "../../public/Philippineflag.webp";
 import backgroundimg from "@/public/homepageheadingbackground2.svg";
 // import bangladesh from "../../public/bangladesh.svg";
 // import malasyia from "../../public/malasyianflag.svg";
@@ -224,10 +225,15 @@ const LanguageSelection = () => {
   const [isAtEnd, setIsAtEnd] = useState(false);
 
 
-  const languages = Array.from({ length: 23 }, (_, i) => ({
-    id: i + 1,
-    ...flags[i % flags.length],
-  }));
+  const languages = mergeSaved<{ name: string; nativeName: string; icon: string | StaticImageData }>(
+    flags,
+    useSaved("languages"),
+    (row, image, old) => {
+      const icon = image ?? old?.icon;
+      return icon ? { name: String(row.language_name), nativeName: old?.nativeName ?? "", icon } : null;
+    },
+    "language_name",
+  ).map((l, i) => ({ ...l, id: i + 1 }));
 
   const handleScroll = () => {
     if (scrollContainerRef.current) {
@@ -308,7 +314,8 @@ const LanguageSelection = () => {
                       alt={lang.name}
                       width={70}
                       height={70}
-                      className="rounded-full object-cover"
+                      unoptimized={typeof lang.icon === "string"}
+                      className="aspect-square rounded-full object-cover"
                     />
                   </div>
 
@@ -317,7 +324,7 @@ const LanguageSelection = () => {
                       {lang.name}
                     </p>
                     <p className="text-gray-500 text-xs font-light font-poppins w-full text-center leading-tight break-words">
-                      ({lang.nativeName})
+                      {lang.nativeName && `(${lang.nativeName})`}
                     </p>
                   </div>
                 </div>
@@ -336,7 +343,7 @@ const LanguageSelection = () => {
             }}
           >
             <div className="bg-gray-900 text-white text-xs font-medium px-2 py-1 rounded-lg whitespace-nowrap">
-              {tooltipInfo.name} / {tooltipInfo.nativeName}
+              {[tooltipInfo.name, tooltipInfo.nativeName].filter(Boolean).join(" / ")}
             </div>
             <div className="w-3 h-3 bg-gray-900 rotate-45 -mt-1.5 mx-auto" />
           </div>

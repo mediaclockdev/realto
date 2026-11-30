@@ -6,6 +6,7 @@ export type Property = {
   id: number | string;
   agent_id?: number;
   purpose?: string;
+  status?: string;
   type?: string;
   category?: string;
   title?: string;

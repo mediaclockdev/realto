@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ImageSource } from "@/lib/shared/types";
+import { isApiListing } from "@/lib/properties/api";
 import { checkPropertySaved } from "@/lib/api/properties";
 import defaultLocationIcon from "@/public/location.svg";
 
@@ -249,7 +250,7 @@ const BuyPropertyCard: React.FC<BuyPropertyCardProps> = ({
 
                   <p className="ml-1 font-amasis text-base font-semibold text-[#343434]">
                     {property.time}
-                    <span className="text-xs"> am</span>
+                    {!isApiListing(property.id) && <span className="text-xs"> am</span>}
                   </p>
                 </div>
               </div>

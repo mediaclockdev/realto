@@ -5,36 +5,36 @@ import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import categoryicon from "@/public/agentpanelicons/sidebardocumentsicon.svg";
 import { categoryGroups } from "./categoryGroups";
-import { categoryItems } from "@/components/Home/Category";
+import { categoryItems, categoryOrder } from "@/components/Home/Category";
 import { flags } from "@/components/Home/LanguageSelection";
 import { Endpoints } from "@/lib/api/Endpoints";
 import {
   categoryImages, createItem, deleteItem, exportItems, listItems, updateItem, type ApiCategory, type Resource,
 } from "@/lib/api/categories";
 import { studentResidencyCitiesData } from "@/lib/student-residency/popular-cities-data";
-import aussie from "@/public/aussieBank.svg";
-import nab from "@/public/nabbank.svg";
-import anz from "@/public/anzbank.svg";
-import cba from "@/public/commonwealthbank.svg";
-import westpac from "@/public/westpacbank.svg";
-import sheraton from "@/public/sheraton.svg";
-import marriott from "@/public/marriott.svg";
-import hilton from "@/public/hilton.svg";
-import holidayinn from "@/public/holidayinn.svg";
-import partner1 from "@/public/partner1.svg";
-import partner2 from "@/public/partner2.svg";
-import partner3 from "@/public/partner3.svg";
-import partner4 from "@/public/partner4.svg";
-import partner5 from "@/public/partner5.svg";
-import knightfrank from "@/public/knightFrank.svg";
-import cbre from "@/public/cbre.svg";
-import jll from "@/public/jLL.svg";
-import colliers from "@/public/colliers.svg";
-import raywhite from "@/public/raywhite.svg";
-import century21 from "@/public/century21.svg";
-import mcgrath from "@/public/mcgrath.svg";
-import ljhooker from "@/public/ljhooker.svg";
-import harcourts from "@/public/harcourts.svg";
+import aussie from "@/public/aussieBank.webp";
+import nab from "@/public/nabbank.webp";
+import anz from "@/public/anzbank.webp";
+import cba from "@/public/commonwealthbank.webp";
+import westpac from "@/public/westpacbank.webp";
+import sheraton from "@/public/sheraton.webp";
+import marriott from "@/public/marriott.webp";
+import hilton from "@/public/hilton.webp";
+import holidayinn from "@/public/holidayinn.webp";
+import partner1 from "@/public/partner1.webp";
+import partner2 from "@/public/partner2.webp";
+import partner3 from "@/public/partner3.webp";
+import partner4 from "@/public/partner4.webp";
+import partner5 from "@/public/partner5.webp";
+import knightfrank from "@/public/knightFrank.webp";
+import cbre from "@/public/cbre.webp";
+import jll from "@/public/jLL.webp";
+import colliers from "@/public/colliers.webp";
+import raywhite from "@/public/raywhite.webp";
+import century21 from "@/public/century21.webp";
+import mcgrath from "@/public/mcgrath.webp";
+import ljhooker from "@/public/ljhooker.webp";
+import harcourts from "@/public/harcourts.webp";
 
 const SOFT_SHADOW = "shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF]";
 const GOLD_BORDER = {
@@ -268,6 +268,7 @@ export default function AdminPanelCategories({ group }: { group: string }) {
   const rows = items.filter(
     (c) => c.group === group && c.name.toLowerCase().includes(q.toLowerCase()),
   );
+  if (group === "homepage") rows.sort((a, b) => categoryOrder(a.name) - categoryOrder(b.name));
 
   return (
     <div className="space-y-5 text-gray-900">
