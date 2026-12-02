@@ -65,7 +65,7 @@ export default function Signup({
     }
   }
 
-  if (verifying)
+  if (verifying && !done)
     return (
       <VerifyOtp
         email={verifying.email}
