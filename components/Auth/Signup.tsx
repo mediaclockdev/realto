@@ -54,7 +54,10 @@ export default function Signup({
     setPending(true);
     setError("");
     try {
-      const json = await (isAgent ? signup : userSignup)({ ...body, role: isAgent ? "agent" : "user" });
+      const json = await (isAgent ? signup : userSignup)({
+        ...body,
+        role: isAgent ? "agent" : "user",
+      });
       if (!json.success) return setError(json.message ?? "Signup failed");
 
       setVerifying({ email: String(body.email), phone: String(body.phone) });
@@ -82,9 +85,7 @@ export default function Signup({
         <h1 className="text-center text-2xl font-bold text-[#1f2a28]">
           Request Submitted
         </h1>
-        <p className="mt-1 text-center text-sm text-gray-600">
-          You&apos;re almost home
-        </p>
+
         <Image
           src={logo}
           alt="Realto"
@@ -108,14 +109,8 @@ export default function Signup({
             Back to Home
           </Link>
         </div>
-        <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border-2 border-[#C9A227] bg-white py-3">
-          <p className="text-base text-[#1f2a28]">
-            Approval usually takes <span className="text-[#2C7BE5]">24–48 hours</span>
-          </p>
-        </div>
       </>
     );
-
 
   return (
     <>
@@ -205,7 +200,11 @@ export default function Signup({
           alt=""
           className="mx-auto h-24 w-auto object-contain"
         />
-        <AuthButton pending={pending} label="Sign up" pendingLabel="Signing up..." />
+        <AuthButton
+          pending={pending}
+          label="Sign up"
+          pendingLabel="Signing up..."
+        />
       </form>
 
       <p className="mt-4 text-center text-sm text-gray-800">

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import { AuthButton } from "./AuthInput";
-import { verifyOtp, userVerifyCode, resendOtp } from "@/lib/api/auth";
+import { verifyOtp, userVerifyCode, resendOtp, userResendCode } from "@/lib/api/auth";
 import type { ApiResult, Agent } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
 import phoneIcon from "@/public/authicons/phone.svg";
@@ -102,7 +102,7 @@ export default function VerifyOtp({
     setError("");
     setDigits(Array(LENGTH).fill(""));
     setLeft(EXPIRY_SECONDS);
-    const json = await resendOtp({ email });
+    const json = await (isAgent ? resendOtp : userResendCode)({ email });
     if (!json.success) setError(json.message ?? "Could not resend the code");
     boxes.current[0]?.focus();
   }

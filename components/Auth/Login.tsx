@@ -86,6 +86,12 @@ export default function Login({
           placeholder="Password"
           required
         />
+        <Link
+          href={`/forgot-password?role=${isAgent ? "agent" : "user"}`}
+          className="block text-right text-sm font-bold text-[#2C7BE5]"
+        >
+          Forgot password?
+        </Link>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
         <AuthButton pending={pending} label="Sign in" pendingLabel="Signing in..." />
       </form>

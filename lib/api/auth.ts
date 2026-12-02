@@ -89,3 +89,11 @@ export const verifyOtp = (body: Body) =>
   post<{ agent: Agent }>(Endpoints.auth.verifyOtp, body);
 
 export const resendOtp = (body: Body) => post<never>(Endpoints.auth.resendOtp, body);
+
+export const agentForgotPassword = (body: Body) => post<never>(Endpoints.auth.agentForgotPassword, body);
+export const agentVerifyResetOtp = (body: Body) => post<{ reset_token?: string }>(Endpoints.auth.agentVerifyResetOtp, body);
+export const agentResetPassword = (body: Body) => post<never>(Endpoints.auth.agentResetPassword, body);
+export const userForgotPassword = (body: Body) => post<never>(Endpoints.auth.userForgotPassword, body);
+export const userVerifyResetOtp = (body: Body) => post<{ reset_token?: string }>(Endpoints.auth.userVerifyResetOtp, body);
+export const userResetPassword = (body: Body) => post<never>(Endpoints.auth.userResetPassword, body);
+export const userResendCode = (body: Body) => post<never>(Endpoints.auth.userResendCode, body);
