@@ -40,7 +40,9 @@ axiosClient.interceptors.response.use(
           // admins sign in on their own page; a failed sign-in shouldn't reload the login page
           const { pathname } = window.location;
           const login = pathname.startsWith("/adminpanel") ? "/adminpanel/login" : "/login";
-          if (pathname !== login && !pathname.startsWith("/adminpanel/forgot-password")) {
+          // a rejected sign-in/verify call isn't an expired session: let the form show the message
+          const authCall = /\/(login|signup|verify|resend)/.test(error.config?.url ?? "");
+          if (!authCall && pathname !== login && !pathname.startsWith("/adminpanel/forgot-password")) {
             localStorage.removeItem("token");
             window.location.href = login;
           }

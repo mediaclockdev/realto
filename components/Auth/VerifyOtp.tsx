@@ -86,8 +86,10 @@ export default function VerifyOtp({
     setPending(true);
     setError("");
     try {
-      const json = await (isAgent ? verifyOtp({ email, phone, otp }) : userVerifyCode({ email, code: otp }));
-      if (!json.success) return setError(json.message ?? "Invalid code");
+      const json = await (isAgent ? verifyOtp({ email, code: otp }) : userVerifyCode({ email, code: otp }));
+      // ponytail: assumes the API answers 403 for a correct code on a not-yet-approved agent
+      if (!json.success && !(isAgent && json.status === 403))
+        return setError(json.message ?? "Invalid code");
       onVerified(json);
     } catch {
       setError("Network error. Please try again.");
@@ -100,7 +102,7 @@ export default function VerifyOtp({
     setError("");
     setDigits(Array(LENGTH).fill(""));
     setLeft(EXPIRY_SECONDS);
-    const json = await resendOtp({ email, phone });
+    const json = await resendOtp({ email });
     if (!json.success) setError(json.message ?? "Could not resend the code");
     boxes.current[0]?.focus();
   }

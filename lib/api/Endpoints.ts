@@ -5,9 +5,8 @@ export const Endpoints = {
     signup: "/api/agents/signup",
     userSignup: "/api/users/signup",
     userVerifyCode: "/api/users/verify-code",
-    // ponytail: guessed from the /api/agents/* pattern — confirm with backend
-    verifyOtp: "/api/agents/verify-otp",
-    resendOtp: "/api/agents/resend-otp",
+    verifyOtp: "/api/agents/verify-code",
+    resendOtp: "/api/agents/resend-code",
     adminLogin: "/api/auth/login",
     adminForgotPassword: "/api/auth/forgot-password",
     adminVerifyOtp: "/api/auth/verify-otp",

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
+import { Clock } from "lucide-react";
 import AuthInput, { authTagline, AuthButton } from "./AuthInput";
 import VerifyOtp from "./VerifyOtp";
 import { signup, userSignup } from "@/lib/api/auth";
@@ -36,16 +37,12 @@ export default function Signup({
 
   // runs once the account is confirmed (after OTP)
   function finish(json: Awaited<ReturnType<typeof signup>>) {
-    const token = (json as any).token || (json.data as any)?.token;
-    if (token) {
-      localStorage.setItem("token", token);
-    }
+    // a brand-new agent always waits for admin approval, whatever flags come back
+    if (isAgent) return setDone("pending");
 
-    // trust the API's flag, not the role
-    const me = json.data?.agent;
-    if (me?.is_approved)
-      window.location.href = me.role === "agent" ? "/agentpanel" : "/userpanel";
-    else setDone(json.message ?? "Your request is pending approval.");
+    const token = (json as any).token || (json.data as any)?.token;
+    if (token) localStorage.setItem("token", token);
+    window.location.href = "/userpanel";
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -81,11 +78,44 @@ export default function Signup({
 
   if (done)
     return (
-      <div className="py-10 text-center">
-        <h2 className="text-xl font-bold">Request submitted</h2>
-        <p className="mt-2 text-gray-600">{done}</p>
-      </div>
+      <>
+        <h1 className="text-center text-2xl font-bold text-[#1f2a28]">
+          Request Submitted
+        </h1>
+        <p className="mt-1 text-center text-sm text-gray-600">
+          You&apos;re almost home
+        </p>
+        <Image
+          src={logo}
+          alt="Realto"
+          unoptimized
+          className="mx-auto h-auto w-full max-w-xs max-h-[20dvh] object-contain"
+        />
+        <div className="rounded-2xl bg-white p-5 text-center shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
+          <Clock className="mx-auto h-12 w-12 text-[#C9A227]" aria-hidden />
+          <h2 className="mt-3 text-xl font-semibold text-[#1f2a28]">
+            Awaiting Admin Approval
+          </h2>
+          <p className="mt-2 font-serif text-sm italic text-gray-600">
+            Your account has been verified. Our admin team will review your
+            agent request, and we&apos;ll notify you by email once it&apos;s
+            approved.
+          </p>
+          <Link
+            href="/"
+            className="mt-5 inline-block rounded-full bg-gradient-to-r from-[#3BA3F8] to-[#1D4EF5] px-10 py-3 font-semibold text-white"
+          >
+            Back to Home
+          </Link>
+        </div>
+        <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border-2 border-[#C9A227] bg-white py-3">
+          <p className="text-base text-[#1f2a28]">
+            Approval usually takes <span className="text-[#2C7BE5]">24–48 hours</span>
+          </p>
+        </div>
+      </>
     );
+
 
   return (
     <>

@@ -34,6 +34,7 @@ export type ApiResult<T> = {
   success: boolean;
   message?: string;
   data?: T;
+  status?: number;
 };
 
 type Body = Record<string, unknown>;
@@ -47,6 +48,7 @@ async function post<T>(path: string, body: Body): Promise<ApiResult<T>> {
     return {
       success: false,
       message: error.response?.data?.message || "An unexpected error occurred.",
+      status: error.response?.status,
     };
   }
 }
