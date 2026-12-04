@@ -12,6 +12,8 @@ export type User = {
   address?: string | null;
   bio?: string | null;
   created_at?: string;
+  email_notifications?: number;
+  sms_notifications?: number;
 };
 
 async function get<T>(path: string): Promise<ApiResult<T>> {

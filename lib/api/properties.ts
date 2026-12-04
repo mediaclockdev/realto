@@ -41,6 +41,9 @@ export type PropertyStats = {
   buy_properties?: StatValue;
   rent_properties?: StatValue;
   active_properties?: StatValue;
+  for_sale?: number;
+  for_rent?: number;
+  for_investment?: number;
 };
 
 export const call = async <T>(req: () => Promise<{ data: ApiResult<T> }>) => {

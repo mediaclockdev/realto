@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { changePassword, updateNotificationSettings } from "@/lib/api/settings";
+import { getUserProfile } from "@/lib/api/profile";
 import toast from "react-hot-toast";
 import settingicon from "@/public/agentpanelicons/sidebarsettingsicon.svg";
 import notificationicon from "@/public/agentpanelicons/noticationicon.svg";
@@ -49,9 +50,17 @@ const passwordFields = [
 ];
 
 export default function UserPanelSettings() {
-  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [emailNotifications, setEmailNotifications] = useState(false);
   const [smsNotifications, setSmsNotifications] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
+
+  useEffect(() => {
+    getUserProfile().then((res) => {
+      if (!res.success || !res.data) return;
+      setEmailNotifications(res.data.email_notifications === 1);
+      setSmsNotifications(res.data.sms_notifications === 1);
+    });
+  }, []);
 
   async function handleNotificationToggle(type: "email" | "sms", checked: boolean) {
     const nextEmail = type === "email" ? checked : emailNotifications;

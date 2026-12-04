@@ -7,24 +7,15 @@ import {
   XCircle,
   Mail,
   Phone,
-  PhoneCall,
   Home,
   Instagram,
   Facebook,
   Youtube,
-  Lock,
-  ShieldCheck,
-  BellRing,
-  Heart,
-  PhoneOutgoing,
-  Globe,
-  Clock,
-  ChevronRight,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
 import { getUserProfile, updateUserProfile, type User } from "@/lib/api/profile";
-import avatar from "@/public/emilyrodriguez.jpg";
+const avatar = "/agentpanelicons/sidebarprofileicon.svg";
 import profileicon from "@/public/agentpanelicons/sidebarprofileicon.svg";
 import editIcon from "@/public/agentpanelicons/profileEditicon.svg";
 import camericon from "@/public/agentpanelicons/profilecameraicon.svg";
@@ -44,21 +35,20 @@ const fieldNames: Record<string, string> = {
 const personalFields = [
   {
     label: "Full Name",
-    value: "Parker Realestate",
+    value: "",
     icon: undefined,
     valid: true,
   },
   {
     label: "Email Address",
-    value: "parker.realestate@gmail.com",
+    value: "",
     icon: Mail,
     valid: true,
   },
-  { label: "Phone Number", value: "0142 345 678", icon: Phone, valid: true },
-  { label: "Landline", value: "03 9123 4567", icon: PhoneCall, valid: true },
+  { label: "Phone Number", value: "", icon: Phone, valid: true },
   {
     label: "Address",
-    value: "123 Broadway, New York, NY 10001, USA",
+    value: "",
     icon: Home,
     valid: true,
     full: true,
@@ -67,8 +57,7 @@ const personalFields = [
 
 const bio = {
   label: "About / Bio",
-  value:
-    "Experienced real estate agent specializing in residential and commercial properties. Helping clients find their perfect space with dedicated expertise and a track record of success in the New York market.",
+  value: "",
   valid: false,
 };
 
@@ -86,40 +75,7 @@ const socialLinks = [
   { label: "Youtube", icon: Youtube, placeholder: "https://www.facebook...." },
 ];
 
-const security = [
-  {
-    label: "Password",
-    sub: "••••••",
-    icon: Lock,
-    action: "Change",
-  },
-  {
-    label: "Two-Factor Authentication",
-    sub: "Enabled",
-    icon: ShieldCheck,
-    action: "Manage",
-  },
-  {
-    label: "Email Notifications",
-    sub: "Enabled",
-    icon: BellRing,
-    action: "Manage",
-  },
-];
 
-const preferences = [
-  {
-    label: "Communication Preferences",
-    sub: "Email, SMS",
-    icon: PhoneOutgoing,
-  },
-  { label: "Language", sub: "English (US)", icon: Globe },
-  {
-    label: "Timezone",
-    sub: "(GMT-05:00) Eastern Time (US & Canada)",
-    icon: Clock,
-  },
-];
 
 function StatusDot({ valid }: { valid: boolean }) {
   return valid ? (
@@ -192,7 +148,7 @@ export default function UserPanelProfile() {
       setUser((u) => ({ ...u, ...(r.data ?? Object.fromEntries(new FormData(e.currentTarget))) }));
     } else toast.error(r.message ?? "Update failed");
   }
-  const bioValue = user?.bio || bio.value;
+  const bioValue = user?.bio || "";
 
   return (
     <main className="space-y-5">
@@ -213,7 +169,9 @@ export default function UserPanelProfile() {
             <div className="relative">
               <Image
                 src={avatar}
-                alt="Parker Realestate"
+                width={240}
+                height={240}
+                alt={user?.name ?? ""}
                 className="size-60 rounded-full object-cover"
               />
               <button
@@ -228,12 +186,13 @@ export default function UserPanelProfile() {
               </button>
             </div>
             <div>
-              <p className="text-3xl font-bold text-[#2495FF]">{user?.name ?? "Masha Klein"}</p>
+              <p className="text-3xl font-bold text-[#2495FF]">{user?.name ?? ""}</p>
               <p className="text-lg text-[#424656] font-medium">
-                New York, USA
+                {user?.address}
               </p>
               <p className="text-base text-[#737687] font-medium">
-                Member since Jan 2026
+                {user?.created_at &&
+                  `Member since ${new Date(user.created_at).toLocaleDateString("en-US", { month: "short", year: "numeric" })}`}
               </p>
             </div>
           </div>
@@ -252,7 +211,7 @@ export default function UserPanelProfile() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-5 ">
         {/* Left column */}
         <form id="profile-form" onSubmit={save} className={SECTION}>
           <p className={HEADING_PILL}>Personal Information</p>
@@ -295,57 +254,6 @@ export default function UserPanelProfile() {
           </div>
         </form>
 
-        {/* Right column */}
-        <div className="space-y-5">
-          <div className={SECTION}>
-            <p className={HEADING_PILL}>Account Security</p>
-            <div className="mt-4 space-y-3">
-              {security.map(({ label, sub, icon: Icon, action }) => (
-                <div
-                  key={label}
-                  className="flex items-center gap-3 rounded-2xl border-2 border-[#E1AB18] px-4 py-2.5"
-                >
-                  <Icon className="size-5 shrink-0 text-[#0496FF]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-bold text-gray-900">
-                      {label}
-                    </span>
-                    <span className="text-sm text-green-600">{sub}</span>
-                  </span>
-                  <button className="shrink-0 text-sm font-bold text-[#2495FF]">
-                    {action}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className={SECTION}>
-            <p className={HEADING_PILL}>
-              <Heart className="size-5 fill-pink-500 text-pink-500" />
-              Preferences
-            </p>
-            <div className="mt-4 space-y-3">
-              {preferences.map(({ label, sub, icon: Icon }) => (
-                <button
-                  key={label}
-                  className="flex w-full items-center gap-3 rounded-2xl border-2 border-[#E1AB18] px-4 py-2.5 text-left"
-                >
-                  <Icon className="size-5 shrink-0 text-[#0496FF]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-bold text-gray-900">
-                      {label}
-                    </span>
-                    <span className="truncate text-sm text-gray-500">
-                      {sub}
-                    </span>
-                  </span>
-                  <ChevronRight className="size-4 shrink-0 text-gray-400" />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
       </div>
 
       <div className="flex justify-end">

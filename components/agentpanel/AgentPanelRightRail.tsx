@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { MapPin } from "lucide-react";
 
@@ -5,14 +8,28 @@ import AgentSummaryCard from "@/components/Agent/AgentSummaryCard";
 import glassBackground from "@/public/agentpanelicons/dashboardglasseffect.svg";
 import blueglassbackground from "@/public/agentpanelicons/dashboardblueglasseffect.svg";
 
-const shortlisted = [
-  { label: "Total Properties", value: 24 },
-  { label: "For Sale", value: 14 },
-  { label: "For Rent", value: 6 },
-  { label: "For Investment", value: 4 },
-];
+import { getPropertyStats, type PropertyStats } from "@/lib/api/properties";
+
+const shortlistedKeys = [
+  { label: "Total Properties", key: "total_properties" },
+  { label: "For Sale", key: "for_sale" },
+  { label: "For Rent", key: "for_rent" },
+  { label: "For Investment", key: "for_investment" },
+] as const;
+
+// each stat comes back either as a number or as { value, change, ... }
+const num = (v: unknown) => Number((v as { value?: unknown })?.value ?? v ?? 0);
 
 export default function AgentPanelRightRail() {
+  const [stats, setStats] = useState<PropertyStats | null>(null);
+  useEffect(() => {
+    getPropertyStats().then((r) => r.success && r.data && setStats(r.data));
+  }, []);
+  const shortlisted = shortlistedKeys.map(({ label, key }) => ({
+    label,
+    value: stats ? num(stats[key]) : "–",
+  }));
+
   return (
     <aside className="space-y-5">
       <AgentSummaryCard className="w-full" />

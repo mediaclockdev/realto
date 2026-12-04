@@ -58,7 +58,7 @@ const passwordFields = [
 ];
 
 export default function AgentPanelSettings() {
-  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [emailNotifications, setEmailNotifications] = useState(false);
   const [smsNotifications, setSmsNotifications] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
