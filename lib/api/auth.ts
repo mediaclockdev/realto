@@ -9,6 +9,7 @@ export type Agent = {
   role?: string;
   is_approved?: boolean | number;
   phone?: string;
+  landline_no?: string | null;
   address?: string | null;
   bio?: string | null;
   company_address?: string | null;
@@ -17,7 +18,7 @@ export type Agent = {
   created_at?: string;
   email_notifications?: number;
   is_activated?: number;
-  languages?: string | null;
+  languages?: string[] | string | null;
   license_no?: string | null;
   member_since?: string | null;
   sms_notifications?: number;

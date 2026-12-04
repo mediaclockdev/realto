@@ -44,6 +44,7 @@ import camericon from "@/public/agentpanelicons/profilecameraicon.svg";
 import languageWorld from "@/public/languageworld.svg";
 import licenseIcon from "@/public/agentpanelicons/profiledl.svg";
 import mailIcon from "@/public/agentpanelicons/profilemailicon.svg";
+import telephoneIcon from "@/public/agentpanelicons/profiletelephoneicon.svg";
 import mobileIcon from "@/public/agentpanelicons/profilephoneicon.svg";
 import locationIcon from "@/public/agentpanelicons/profilelocationicon.svg";
 import globeIcon from "@/public/agentpanelicons/profileglobalicon.svg";
@@ -222,6 +223,13 @@ export default function AgentPanelProfile() {
       valid: !!agent?.phone,
     },
     {
+      label: "Landline",
+      name: "landline_no",
+      value: agent?.landline_no || "",
+      image: telephoneIcon,
+      valid: !!agent?.landline_no,
+    },
+    {
       label: "Address",
       name: "address",
       value: agent?.address || "",
@@ -268,6 +276,15 @@ export default function AgentPanelProfile() {
 
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState("");
+  // languages comes back as an array, or as a JSON string like '["English","Spanish"]'
+  const spoken = (() => {
+    const v: unknown = agent?.languages;
+    let list: unknown = v;
+    if (typeof v === "string") {
+      try { list = JSON.parse(v); } catch { list = v.split(","); }
+    }
+    return Array.isArray(list) ? list.map((l) => String(l).trim().toLowerCase()) : [];
+  })();
 
   async function onSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -444,8 +461,7 @@ export default function AgentPanelProfile() {
           </p>
           <div className="mt-3 space-y-5">
             {languages.map(({ name, native, flag }) => {
-              // saved as a JSON array string, e.g. ["English","Spanish"]
-              const checked = !!agent?.languages?.toLowerCase().includes(`"${name.toLowerCase()}"`);
+              const checked = spoken.includes(name.toLowerCase());
               return (
               <label
                 key={name}
