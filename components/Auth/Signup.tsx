@@ -104,6 +104,8 @@ export default function Signup({
           </p>
           <Link
             href="/"
+            // in the Header modal, "/" may be the current page: close the dialog too
+            onClick={(e) => e.currentTarget.closest("dialog")?.close()}
             className="mt-5 inline-block rounded-full bg-gradient-to-r from-[#3BA3F8] to-[#1D4EF5] px-10 py-3 font-semibold text-white"
           >
             Back to Home
