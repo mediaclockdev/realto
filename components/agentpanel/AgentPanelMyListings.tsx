@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
@@ -503,7 +504,13 @@ export default function AgentPanelMyListings() {
           </span>
         </div>
 
-        {loading && <p className="text-gray-500">Loading listings...</p>}
+        {loading && (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-72 rounded-2xl" />
+            ))}
+          </div>
+        )}
         {!loading && items.length === 0 && (
           <p className="text-gray-500">No listings yet.</p>
         )}

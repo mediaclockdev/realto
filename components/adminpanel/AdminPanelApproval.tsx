@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import axiosClient from "@/lib/api/axiosClient";
@@ -64,6 +65,7 @@ const columns = ["Property", "Type", "Category", "Location", "Agent", "Action"];
 
 export default function AdminPanelApproval() {
   const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
@@ -74,7 +76,8 @@ export default function AdminPanelApproval() {
         params: { status: "pending", limit: 1000, sort: "newest" },
       })
       .then((r) => setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
-      .catch((e) => setError(errMsg(e)));
+      .catch((e) => setError(errMsg(e)))
+      .finally(() => setLoading(false));
   const [stats, setStats] = useState<Record<string, Stat>>({});
   const loadStats = () =>
     axiosClient
@@ -223,7 +226,8 @@ export default function AdminPanelApproval() {
               </tr>
             </thead>
             <tbody>
-              {shown.length === 0 && (
+              {loading && <SkeletonRows cols={columns.length} />}
+              {!loading && shown.length === 0 && (
                 <tr>
                   <td
                     colSpan={columns.length}

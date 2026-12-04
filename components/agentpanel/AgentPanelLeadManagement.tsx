@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Trash2, ChevronLeft, ChevronRight, CheckCircle2 } from "lucide-react";
@@ -225,6 +226,7 @@ function LeadForm({
 
 export default function AgentPanelLeadManagement() {
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [limit, setLimit] = useState(15);
@@ -253,6 +255,7 @@ export default function AgentPanelLeadManagement() {
         setLeads(res.data);
         setSelected([]); // drop selections when the visible list changes
       }
+      setLoading(false);
     });
   }, [search, status, limit, version]);
 
@@ -452,7 +455,8 @@ export default function AgentPanelLeadManagement() {
               </tr>
             </thead>
             <tbody>
-              {leads.length === 0 && (
+              {loading && <SkeletonRows cols={8} />}
+              {!loading && leads.length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-6 text-center text-gray-500">
                     No leads found.

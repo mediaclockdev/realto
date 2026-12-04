@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import { Heart, LayoutGrid, ChevronDown } from "lucide-react";
 
@@ -120,7 +121,11 @@ export default function UserPanelSavedProperties() {
       </div>
 
       {loading ? (
-        <p className="py-10 text-center text-gray-600">Loading saved properties...</p>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-72 rounded-2xl" />
+          ))}
+        </div>
       ) : error ? (
         <p className="py-10 text-center text-red-600" role="alert">{error}</p>
       ) : savedProperties.length === 0 ? (

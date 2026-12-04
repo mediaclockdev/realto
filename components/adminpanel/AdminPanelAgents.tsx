@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { placeMenu, useCloseMenu } from "./useCloseMenu";
 import Image from "next/image";
@@ -109,12 +110,14 @@ export default function AdminPanelAgents() {
   const closeMenu = useCallback(() => setMenu(null), []);
   useCloseMenu(menu !== null, closeMenu);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   const load = async () => {
     const [l, s] = await Promise.all([listAgents("agent"), agentStats()]);
     if (l.success) setAgents((l.data ?? []).map(toRow));
     else setError(l.message ?? "Failed to load agents");
     if (s.success) setStats((s.data ?? {}) as Record<string, Stat>);
+    setLoading(false);
   };
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- initial fetch
@@ -281,7 +284,8 @@ export default function AdminPanelAgents() {
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && (
+              {loading && <SkeletonRows cols={columns.length} />}
+              {!loading && rows.length === 0 && (
                 <tr>
                   <td
                     colSpan={columns.length}

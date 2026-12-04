@@ -1,5 +1,6 @@
 "use client";
 
+import { PanelSkeleton } from "@/components/Skeleton";
 import Image, { type StaticImageData } from "next/image";
 import { CheckCircle2, XCircle, Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -305,7 +306,7 @@ export default function AgentPanelProfile() {
     }
   }
 
-  if (loading) return <div className="p-8 text-center">Loading profile...</div>;
+  if (loading) return <PanelSkeleton />;
   if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
   return (
     <form onSubmit={onSave} className="space-y-5">

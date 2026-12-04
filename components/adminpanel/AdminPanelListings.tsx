@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { placeMenu, useCloseMenu } from "./useCloseMenu";
 import axiosClient from "@/lib/api/axiosClient";
@@ -109,6 +110,7 @@ const columns = [
 export default function AdminPanelListings() {
   const [stats, setStats] = useState<Record<string, Stat>>({});
   const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState<Row["id"] | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -133,7 +135,8 @@ export default function AdminPanelListings() {
         params: { limit: 1000, sort: "newest" },
       })
       .then((r) => setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
   const [tab, setTab] = useState("All Properties");
   const [page, setPage] = useState(1);
@@ -313,7 +316,8 @@ export default function AdminPanelListings() {
               </tr>
             </thead>
             <tbody>
-              {shown.length === 0 && (
+              {loading && <SkeletonRows cols={columns.length} />}
+              {!loading && shown.length === 0 && (
                 <tr>
                   <td
                     colSpan={columns.length}

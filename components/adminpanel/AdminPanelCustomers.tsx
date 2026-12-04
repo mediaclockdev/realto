@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "@/components/Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { placeMenu, useCloseMenu } from "./useCloseMenu";
 import { isAxiosError } from "axios";
@@ -265,10 +266,11 @@ export default function AdminPanelCustomers() {
               </tr>
             </thead>
             <tbody>
-              {!rows.length && (
+              {loading && <SkeletonRows cols={columns.length} />}
+              {!loading && !rows.length && (
                 <tr>
                   <td colSpan={columns.length} className="px-3 py-8 text-center text-gray-500">
-                    {loading ? "Loading…" : "No customers found"}
+                    No customers found
                   </td>
                 </tr>
               )}

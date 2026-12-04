@@ -8,7 +8,8 @@ import { Search, Bell, Menu, X } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
 import realtoLogo from "@/public/Realto Logo - 1.webp";
 import searchFlag from "@/public/austrilaflag.svg";
-import agentAvatarThumb from "@/public/emilyrodriguez.jpg";
+import HeaderAvatar from "@/components/HeaderAvatar";
+import { Endpoints } from "@/lib/api/Endpoints";
 import supportAgent from "@/public/contact2.jpeg";
 import dashboardicon from "@/public/userpanelicons/userpaneldashboardicon.svg";
 import profileicon from "@/public/userpanelicons/userpanelprofileicon.svg";
@@ -174,11 +175,7 @@ export default function UserPanelLayout({
                 1
               </span>
             </button>
-            <Image
-              src={agentAvatarThumb}
-              alt="Agent avatar"
-              className="size-10 rounded-full object-cover"
-            />
+            <HeaderAvatar endpoint={Endpoints.userprofile.get} />
           </div>
         </header>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { SkeletonRows } from "@/components/Skeleton";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
@@ -321,13 +322,7 @@ export default function AgentPanelDocuments() {
                 </tr>
               </thead>
               <tbody>
-                {loading && (
-                  <tr>
-                    <td colSpan={6} className="py-6 text-center text-gray-500">
-                      Loading documents...
-                    </td>
-                  </tr>
-                )}
+                {loading && <SkeletonRows cols={6} />}
                 {!loading && documents.length === 0 && (
                   <tr>
                     <td colSpan={6} className="py-6 text-center text-gray-500">
