@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useCloseMenu } from "./useCloseMenu";
+import { placeMenu, useCloseMenu } from "./useCloseMenu";
 import Image from "next/image";
 import {
   ChevronDown,
@@ -358,7 +358,7 @@ export default function AdminPanelAgents() {
                       <MoreVertical className="size-5 text-[#E1AB18]" />
                     </button>
                     {menu === r.id && (
-                      <div className="absolute right-3 z-10 w-40 rounded-lg bg-white py-1 text-sm shadow-lg">
+                      <div ref={placeMenu} className="fixed z-50 w-40 rounded-lg bg-white py-1 text-sm shadow-lg">
                         {!r.approved && (
                           <button
                             onClick={() => act(() => approveAgent(r.id))}

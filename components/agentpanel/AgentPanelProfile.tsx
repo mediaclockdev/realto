@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { getAgentProfile, updateAgentProfile, Agent } from "@/lib/api/profile";
 import toast from "react-hot-toast";
 
-import { getDashboardStats, photoUrl, type DashboardStats } from "@/lib/api/properties";
+import { getAgentDashboard, photoUrl, type DashboardStats } from "@/lib/api/properties";
 import linkedinIcon from "@/public/logos_linkedin.svg";
 import instagramIcon from "@/public/logos_instagram.svg";
 import facebookIcon from "@/public/logos_facebook.svg";
@@ -81,7 +81,7 @@ const socialLinks: { label: string; image?: StaticImageData }[] = [
 
 const languages = [
   {
-    name: "Australia",
+    name: "English",
     native: "English",
     flag: austrilaFlag,
   },
@@ -186,7 +186,7 @@ export default function AgentPanelProfile() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getDashboardStats().then((r) => r.success && r.data && setDash(r.data));
+    getAgentDashboard().then((r) => r.success && r.data && setDash(r.data));
     async function fetchProfile() {
       const res = await getAgentProfile();
       if (res.success && res.data) {
@@ -249,6 +249,14 @@ export default function AgentPanelProfile() {
       valid: !!agent?.website,
       full: true,
     },
+    {
+      label: "Company Address",
+      name: "company_address",
+      value: agent?.company_address || "",
+      valid: !!agent?.company_address,
+      full: true,
+    },
+    { label: "Member Since (Year)", name: "member_since", value: agent?.member_since || "", valid: !!agent?.member_since },
     { label: "License No.", name: "license_no", value: agent?.license_no || "", valid: !!agent?.license_no },
     { label: "Total Experience (Years)", name: "total_experience", value: agent?.total_experience?.toString() || "", valid: !!agent?.total_experience },
   ];
@@ -259,18 +267,22 @@ export default function AgentPanelProfile() {
   };
 
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState("");
 
   async function onSave(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setSaving(true);
     const formData = new FormData(e.currentTarget);
-    const data = Object.fromEntries(formData);
-    
-    const res = await updateAgentProfile(data);
+    formData.set("languages", JSON.stringify(formData.getAll("lang")));
+    formData.delete("lang");
+    if (!(formData.get("image") as File | null)?.size) formData.delete("image");
+
+    const res = await updateAgentProfile(formData);
     setSaving(false);
     if (res.success) {
       toast.success("Profile updated successfully!");
       if (res.data) setAgent(res.data);
+      setPreview("");
     } else {
       toast.error(res.message || "Failed to update profile.");
     }
@@ -296,14 +308,15 @@ export default function AgentPanelProfile() {
           <div className="flex items-center gap-4">
             <div className="relative">
               <Image
-                src={agent?.image ? photoUrl(agent.image) : "/agentpanelicons/sidebarprofileicon.svg"}
+                src={preview || (agent?.image ? photoUrl(agent.image) : "/agentpanelicons/sidebarprofileicon.svg")}
+                unoptimized={!!preview}
                 alt={agent?.name || "Profile Picture"}
                 width={240}
                 height={240}
                 className="size-60 rounded-full object-cover"
               />
-              <button
-                className="absolute bottom-0 right-0"
+              <label
+                className="absolute bottom-0 right-0 cursor-pointer"
                 aria-label="Change photo"
               >
                 <Image
@@ -311,7 +324,17 @@ export default function AgentPanelProfile() {
                   alt="camera icon"
                   className="size-auto "
                 />
-              </button>
+                <input
+                  type="file"
+                  name="image"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setPreview(URL.createObjectURL(f));
+                  }}
+                />
+              </label>
             </div>
             <div>
               <p className="text-3xl font-bold text-[#2495FF]">
@@ -421,20 +444,16 @@ export default function AgentPanelProfile() {
           </p>
           <div className="mt-3 space-y-5">
             {languages.map(({ name, native, flag }) => {
-              const checked = !!agent?.languages?.toLowerCase().includes(name.toLowerCase());
+              // saved as a JSON array string, e.g. ["English","Spanish"]
+              const checked = !!agent?.languages?.toLowerCase().includes(`"${name.toLowerCase()}"`);
               return (
               <label
                 key={name}
-                className="flex items-center gap-3  rounded-2xl border-2 border-[#E1AB18] px-3 py-1.5"
+                className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#E1AB18] px-3 py-1.5"
               >
-                <span
-                  className={`flex size-3 shrink-0 items-center justify-center rounded-full border-2 ${
-                    checked
-                      ? "border-green-500 bg-green-500"
-                      : "border-[#2495FF]"
-                  }`}
-                >
-                  {checked && <CheckCircle2 className="size-4 text-white" />}
+                <input type="checkbox" name="lang" value={name} defaultChecked={checked} className="peer sr-only" />
+                <span className="flex size-3 shrink-0 items-center justify-center rounded-full border-2 border-[#2495FF] peer-checked:border-green-500 peer-checked:bg-green-500 [&>svg]:hidden peer-checked:[&>svg]:block">
+                  <CheckCircle2 className="size-4 text-white" />
                 </span>
                 <div className="relative h-9 w-10">
                   <Image

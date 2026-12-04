@@ -12,7 +12,7 @@ import closeddealsicon from "@/public/agentpanelicons/dashboardcloseddealsicon.s
 import addlistingicon from "@/public/agentpanelicons/dashboardaddlistingicon.svg";
 import editprofileicon from "@/public/agentpanelicons/dashboardeditprofileicon.svg";
 import generatereporticon from "@/public/agentpanelicons/dashboardgeneratereporticon.svg";
-import { getDashboardStats, type DashboardStats } from "@/lib/api/properties";
+import { getAgentDashboard, type DashboardStats } from "@/lib/api/properties";
 import { getAgentProfile } from "@/lib/api/profile";
 
 const stats = [
@@ -74,7 +74,7 @@ export default function AgentPanelDashboard() {
 
   useEffect(() => {
     getAgentProfile().then((r) => r.success && setName(r.data?.name ?? ""));
-    getDashboardStats().then((res) => {
+    getAgentDashboard().then((res) => {
       if (res.success && res.data) setStatsData(res.data);
     });
   }, []);

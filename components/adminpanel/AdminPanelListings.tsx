@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useCloseMenu } from "./useCloseMenu";
+import { placeMenu, useCloseMenu } from "./useCloseMenu";
 import axiosClient from "@/lib/api/axiosClient";
 import { Endpoints } from "@/lib/api/Endpoints";
 import {
@@ -393,7 +393,7 @@ export default function AdminPanelListings() {
                           <Image src={dotsicon} alt="" className="h-6 w-auto" />
                         </button>
                         {menu === r.id && (
-                          <div className="absolute right-0 z-10 w-32 rounded-lg bg-white py-1 text-left text-sm shadow-lg">
+                          <div ref={placeMenu} className="fixed z-50 w-32 rounded-lg bg-white py-1 text-left text-sm shadow-lg">
                             <button
                               onClick={() => remove(r)}
                               className="block w-full px-3 py-2 text-left text-red-500 hover:bg-gray-50"

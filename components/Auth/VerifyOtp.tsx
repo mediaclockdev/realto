@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
+import toast from "react-hot-toast";
 import { AuthButton } from "./AuthInput";
 import { verifyOtp, userVerifyCode, resendOtp, userResendCode } from "@/lib/api/auth";
 import type { ApiResult, Agent } from "@/lib/api/auth";
@@ -103,7 +104,8 @@ export default function VerifyOtp({
     setDigits(Array(LENGTH).fill(""));
     setLeft(EXPIRY_SECONDS);
     const json = await (isAgent ? resendOtp : userResendCode)({ email });
-    if (!json.success) setError(json.message ?? "Could not resend the code");
+    if (json.success) toast.success("A new code has been sent to your phone and email");
+    else setError(json.message ?? "Could not resend the code");
     boxes.current[0]?.focus();
   }
 
@@ -212,7 +214,7 @@ export default function VerifyOtp({
         <AuthButton
           pending={pending}
           disabled={pending || left <= 0}
-          label="Sign up"
+          label="Verify"
           pendingLabel="Verifying..."
           className="mt-4"
         />

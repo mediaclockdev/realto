@@ -100,6 +100,17 @@ export const removeSavedProperty = (propertyId: number | string) =>
     ),
   );
 
+// each stat comes back either as a number or as { value, change, ... }
+export const statNum = (v: unknown) => Number((v as { value?: unknown })?.value ?? v ?? 0);
+
+// /api/dashboard/stats counts every listing on the platform, so active_listings comes from the agent's own property statistics
+export const getAgentDashboard = async () => {
+  const [dash, props] = await Promise.all([getDashboardStats(), getPropertyStats()]);
+  if (!dash.success || !dash.data) return dash;
+  const active = props.success ? statNum(props.data?.active_properties) : dash.data.active_listings;
+  return { ...dash, data: { ...dash.data, active_listings: active } };
+};
+
 export const getPropertyStats = () =>
   call<PropertyStats>(() => axiosClient.get(Endpoints.properties.statistics));
 

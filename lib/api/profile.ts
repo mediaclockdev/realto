@@ -31,10 +31,11 @@ async function get<T>(path: string): Promise<ApiResult<T>> {
 // Generic PUT helper
 async function put<T>(
   path: string,
-  body: Record<string, unknown>,
+  body: Record<string, unknown> | FormData,
 ): Promise<ApiResult<T>> {
   try {
-    const response = await axiosClient.put<ApiResult<T>>(path, body);
+    // the client defaults to JSON, which would flatten FormData and drop files
+    const response = await axiosClient.put<ApiResult<T>>(path, body, body instanceof FormData ? { headers: { "Content-Type": "multipart/form-data" } } : undefined);
     return response.data;
   } catch (error: any) {
     return {
@@ -50,7 +51,7 @@ export const getAgentProfile = () => {
 };
 
 // Update Agent Profile
-export const updateAgentProfile = (body: Record<string, unknown>) => {
+export const updateAgentProfile = (body: Record<string, unknown> | FormData) => {
   return put<Agent>(Endpoints.agentprofile.update, body);
 };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useCloseMenu } from "./useCloseMenu";
+import { placeMenu, useCloseMenu } from "./useCloseMenu";
 import { isAxiosError } from "axios";
 import axiosClient from "@/lib/api/axiosClient";
 import { Endpoints } from "@/lib/api/Endpoints";
@@ -320,7 +320,7 @@ export default function AdminPanelCustomers() {
                         <MoreVertical className="size-5 text-[#E1AB18]" />
                       </button>
                       {menu === r.id && (
-                        <div className="absolute right-10 top-1 z-10 w-36 rounded-lg bg-white py-1 text-sm shadow-lg">
+                        <div ref={placeMenu} className="fixed z-50 w-36 rounded-lg bg-white py-1 text-sm shadow-lg">
                           <button
                             onClick={() => viewAgents(r)}
                             className="block w-full px-3 py-2 text-left hover:bg-gray-50"
