@@ -27,7 +27,6 @@ const GOLD_BORDER = {
 };
 const goldPill = `flex w-fit items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2 text-lg font-semibold md:px-4 md:text-2xl ${SOFT_SHADOW}`;
 
-// ponytail: security + notification tabs are still static; profile is wired to /api/admin/profile
 const tabs = [
   { id: "profile", label: "Profile Settings", icon: profileicon },
   { id: "security", label: "Security", icon: securityicon },
@@ -95,10 +94,6 @@ const notifyKey = (label: string) => label.toLowerCase().replace(/[- ]/g, "_");
 
 const ROW =
   "rounded-xl border-2 border-[#E1AB18] bg-white px-4 py-2 text-black";
-const recovery = [
-  ["Recovery Email", "parker.realestate@gmail.com", emailicon],
-  ["Recovery Phone", "0142 345 678", phoneicon],
-] as const;
 
 // folder-tab outline: slanted sides, rounded top, concave fillets into the card's top edge
 function TabShape({ children }: { children: React.ReactNode }) {
@@ -643,34 +638,6 @@ export default function AdminPanelSettings() {
                     device.
                     <Toggle label="Login alerts" checked={alerts ?? false} />
                   </label>
-                </Card>
-                <Card
-                  title="Account Recovery"
-                  desc="Manage your recovery options."
-                  icon={profileicon}
-                >
-                  <div className="space-y-3">
-                    {recovery.map(([t, v, icon]) => (
-                      <button
-                        key={t}
-                        type="button"
-                        className="flex h-14 w-full items-center gap-2 rounded-xl border-2 border-[#E1AB18] bg-white px-1 text-left text-black sm:h-16 sm:gap-3"
-                      >
-                        <Image
-                          src={icon}
-                          alt=""
-                          className="h-full w-12 shrink-0 object-contain sm:w-14"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block font-semibold">{t}</span>
-                          <span className="block truncate text-sm text-gray-600">
-                            {v}
-                          </span>
-                        </span>
-                        <span className="h-full shrink-0 py-0.5">›</span>
-                      </button>
-                    ))}
-                  </div>
                 </Card>
               </div>
             </div>

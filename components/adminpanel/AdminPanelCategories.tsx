@@ -1,39 +1,15 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import categoryicon from "@/public/agentpanelicons/sidebardocumentsicon.svg";
 import { categoryGroups } from "./categoryGroups";
 import { categoryItems, categoryOrder } from "@/components/Home/Category";
-import { flags } from "@/components/Home/LanguageSelection";
 import { Endpoints } from "@/lib/api/Endpoints";
 import {
   categoryImages, createItem, deleteItem, exportItems, listItems, updateItem, type ApiCategory, type Resource,
 } from "@/lib/api/categories";
-import aussie from "@/public/aussieBank.webp";
-import nab from "@/public/nabbank.webp";
-import anz from "@/public/anzbank.webp";
-import cba from "@/public/commonwealthbank.webp";
-import westpac from "@/public/westpacbank.webp";
-import sheraton from "@/public/sheraton.webp";
-import marriott from "@/public/marriott.webp";
-import hilton from "@/public/hilton.webp";
-import holidayinn from "@/public/holidayinn.webp";
-import partner1 from "@/public/partner1.webp";
-import partner2 from "@/public/partner2.webp";
-import partner3 from "@/public/partner3.webp";
-import partner4 from "@/public/partner4.webp";
-import partner5 from "@/public/partner5.webp";
-import knightfrank from "@/public/knightFrank.webp";
-import cbre from "@/public/cbre.webp";
-import jll from "@/public/jLL.webp";
-import colliers from "@/public/colliers.webp";
-import raywhite from "@/public/raywhite.webp";
-import century21 from "@/public/century21.webp";
-import mcgrath from "@/public/mcgrath.webp";
-import ljhooker from "@/public/ljhooker.webp";
-import harcourts from "@/public/harcourts.webp";
 
 const SOFT_SHADOW = "shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF]";
 const GOLD_BORDER = {
@@ -52,28 +28,6 @@ type Category = {
   extras: string[];
   apiId?: number | string; // set when the row is saved in the API
 };
-
-// ponytail: local state + demo data from the homepage, swap for an API when it exists (changes are lost on reload)
-const row = (group: string, name: string, img: StaticImageData | string, ...extras: string[]) =>
-  ({ group, name, images: [typeof img === "string" ? img : img.src], extras });
-const seed: Category[] = [
-  // same tiles (and every image) the homepage shows
-  ...categoryItems.map((t) => ({ group: "homepage", name: t.title, images: t.imgs.map((i) => i.src), extras: [""] })),
-  row("broker", "Aussie", aussie, "6.94% p.a."), row("broker", "NAB", nab, "6.94% p.a."),
-  row("broker", "ANZ", anz, "6.94% p.a."), row("broker", "Commonwealth Bank", cba, "6.94% p.a."),
-  row("broker", "Westpac", westpac, "6.94% p.a."),
-  // same languages and flags the homepage shows
-  ...flags.map((f) => row("language", f.name, f.icon, f.country ?? "")),
-  row("hotel", "Sheraton", sheraton), row("hotel", "Marriott", marriott),
-  row("hotel", "Hilton", hilton), row("hotel", "Holiday Inn", holidayinn),
-  row("studentResidency", "Partner 1", partner1), row("studentResidency", "Partner 2", partner2),
-  row("studentResidency", "Partner 3", partner3), row("studentResidency", "Partner 4", partner4),
-  row("studentResidency", "Partner 5", partner5),
-  row("commercial", "Knight Frank", knightfrank), row("commercial", "CBRE", cbre),
-  row("commercial", "JLL", jll), row("commercial", "Colliers", colliers),
-  row("agency", "Ray White", raywhite), row("agency", "Century 21", century21),
-  row("agency", "McGrath", mcgrath), row("agency", "LJ Hooker", ljhooker), row("agency", "Harcourts", harcourts),
-].map((c, i) => ({ ...c, id: i + 1, active: true }));
 
 const readFile = (f: File) =>
   new Promise<string>((res) => {
@@ -110,7 +64,7 @@ const blurOnEnter = (e: React.KeyboardEvent<HTMLInputElement>) => e.key === "Ent
 const bySlug = (slug?: string) => categoryGroups.find((g) => g.slug === slug);
 
 export default function AdminPanelCategories({ group }: { group: string }) {
-  const [items, setItems] = useState(seed);
+  const [items, setItems] = useState<Category[]>([]);
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
   const current = bySlug(group)!;
@@ -133,21 +87,13 @@ export default function AdminPanelCategories({ group }: { group: string }) {
         setItems((l) => {
           const next = Math.max(0, ...l.map((x) => x.id)) + 1;
           const rows = list.map((c, i) => fromApi(c, next + i, group, api.fields));
-          // no image saved yet → show the built-in one with the same name (e.g. the homepage flag)
-          for (const r of rows) {
-            if (!r.images.length)
-              r.images = seed.find((x) => x.group === group && x.name.toLowerCase() === r.name.toLowerCase())?.images ?? [];
-          }
-          // saved rows first, then every built-in row not saved yet (matched by name)
-          const saved = new Set(rows.map((r) => r.name.toLowerCase()));
-          const builtIn = l.filter((c) => c.group === group && c.apiId == null && !saved.has(c.name.toLowerCase()));
-          return [...l.filter((c) => c.group !== group), ...rows, ...builtIn];
+          return [...l.filter((c) => c.group !== group), ...rows];
         });
       });
     },
     [group, api],
   );
-  // search runs on the server (debounced); the built-in tiles are filtered locally below
+  // search runs on the server (debounced)
   useEffect(() => {
     const t = setTimeout(() => load(q.trim()), 300);
     return () => clearTimeout(t);
@@ -183,7 +129,7 @@ export default function AdminPanelCategories({ group }: { group: string }) {
     const next = { ...c, ...p };
     let res;
     if (c.apiId == null) {
-      // built-in row, not in the API yet → create it with everything it has, including its built-in images
+      // row not in the API yet (just added) → create it
       const body = new FormData();
       [next.name, ...next.extras].forEach((v, i) => api.fields[i] && body.append(api.fields[i], v ?? ""));
       for (const src of next.images.filter((x) => !x.startsWith("data:"))) {
