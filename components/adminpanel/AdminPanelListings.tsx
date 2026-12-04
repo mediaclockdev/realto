@@ -42,7 +42,6 @@ const statCards = [
   { label: "Total Properties", img: totalicon, key: "total_properties" },
   { label: "Buy Properties", img: buyicon, key: "buy_properties" },
   { label: "Rent Properties", img: renticon, key: "rent_properties" },
-  // ponytail: key assumed from the pattern; screenshot cut off after rent_properties
   { label: "Active Properties", img: activeicon, key: "active_properties" },
 ];
 type Stat = {

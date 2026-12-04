@@ -34,11 +34,13 @@ export type Property = {
   };
 };
 
+type StatValue = number | { value?: number; change?: number; change_percentage?: number; change_type?: string; is_increase?: boolean; comparison_text?: string };
+
 export type PropertyStats = {
-  total_properties?: number;
-  for_sale?: number;
-  for_rent?: number;
-  for_investment?: number;
+  total_properties?: StatValue;
+  buy_properties?: StatValue;
+  rent_properties?: StatValue;
+  active_properties?: StatValue;
 };
 
 export const call = async <T>(req: () => Promise<{ data: ApiResult<T> }>) => {

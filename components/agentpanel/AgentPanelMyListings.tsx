@@ -28,25 +28,28 @@ import activelistingicon from "@/public/agentpanelicons/profileactivelistingicon
 const TILE =
   "bg-[linear-gradient(135deg,#D8EFFD_0%,#E9EDFE_100%)] shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF,inset_0_4px_4px_0_rgba(43,108,176,0.2)]";
 
+// API returns each stat as { value, change, ... }; older shape was a plain number
+const num = (v: unknown) => Number((v as { value?: unknown })?.value ?? v ?? 0);
+
 const buildStats = (s: PropertyStats | null) => [
   {
     label: "Total Listings",
-    value: s?.total_properties ?? 0,
+    value: num(s?.total_properties),
     icon: mylistingsicon,
   },
   {
     label: "For Sale",
-    value: s?.for_sale ?? 0,
+    value: num(s?.buy_properties),
     icon: activelistingicon,
   },
   {
     label: "For Rent",
-    value: s?.for_rent ?? 0,
+    value: num(s?.rent_properties),
     icon: soldicon,
   },
   {
-    label: "For Investment",
-    value: s?.for_investment ?? 0,
+    label: "Active Listings",
+    value: num(s?.active_properties),
     icon: totalleadsicon,
   },
 ];
