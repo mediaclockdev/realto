@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import toast from "react-hot-toast";
 import AuthInput, { AuthButton } from "@/components/Auth/AuthInput";
 import { adminForgotPassword, adminResendOtp, adminResetPassword, adminVerifyOtp, agentForgotPassword, agentVerifyResetOtp, agentResetPassword, userForgotPassword, userVerifyResetOtp, userResetPassword } from "@/lib/api/auth";
 import type { ApiResult } from "@/lib/api/auth";
@@ -59,7 +60,6 @@ export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
   const [pending, setPending] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -68,7 +68,6 @@ export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
     if (step === "reset" && f.password !== f.confirm_password) return setError("Passwords don't match");
     setPending(true);
     setError("");
-    setInfo("");
     const json =
       step === "email"
         ? await flow.send(f.email)
@@ -88,7 +87,7 @@ export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
   async function resend() {
     setError("");
     const json = await flow.resend(email);
-    if (json.success) setInfo("A new code is on its way.");
+    if (json.success) toast.success(`A new code has been sent to ${email}`);
     else setError(json.message ?? "Could not resend the code.");
   }
 
@@ -125,7 +124,6 @@ export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
               </>
             )}
             {error ? <p className="text-sm text-red-600">{error}</p> : null}
-            {info ? <p className="text-sm text-green-700">{info}</p> : null}
             <AuthButton
               pending={pending}
               label={{ email: "Send code", otp: "Verify", reset: "Change password" }[step]}

@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
-import { PlusCircle, UploadCloud, Gavel, XCircle, Search } from "lucide-react";
+import { PlusCircle, UploadCloud, Gavel, XCircle, Search, X, Check } from "lucide-react";
 
 import AgentPanelRightRail from "./AgentPanelRightRail";
 import PropertyListingCard from "@/components/PropertyListing/PropertyListingCard";
@@ -120,6 +120,22 @@ function AddListingForm({
   const [tab, setTab] = useState(property?.purpose ?? "Buy");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // picked photos, kept in state so they can be previewed and removed before upload
+  const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
+  const MAX_PHOTOS = 10;
+  function addPhotos(files: FileList | null) {
+    const picked = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
+    setPhotos((prev) => {
+      const next = [...prev, ...picked.map((file) => ({ file, url: URL.createObjectURL(file) }))];
+      if (next.length > MAX_PHOTOS) toast.error(`Up to ${MAX_PHOTOS} images`);
+      next.slice(MAX_PHOTOS).forEach((p) => URL.revokeObjectURL(p.url));
+      return next.slice(0, MAX_PHOTOS);
+    });
+  }
+  function removePhoto(url: string) {
+    URL.revokeObjectURL(url);
+    setPhotos((prev) => prev.filter((p) => p.url !== url));
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -128,19 +144,13 @@ function AddListingForm({
 
     body.set("purpose", tab);
     body.set("is_auction", String(el.is_auction.checked));
-    // multi-select posts repeated keys; API wants a JSON id array
-    body.delete("amenity_ids");
-    body.set(
-      "amenity_ids",
-      JSON.stringify(
-        Array.from(el.amenity_ids.selectedOptions, (o: HTMLOptionElement) =>
-          Number(o.value),
-        ),
-      ),
-    );
+    // checkboxes post repeated keys; API wants a JSON id array
+    body.set("amenity_ids", JSON.stringify(body.getAll("amenity_ids").map(Number)));
 
-    // an edit with no new files picked must not blank out existing photos
-    if (property && !(body.get("photos") as File)?.size) body.delete("photos");
+    // photos come from state (the input is cleared after each pick); an edit
+    // with no new files must not blank out existing photos, so send none then
+    body.delete("photos");
+    photos.forEach((p) => body.append("photos", p.file));
 
     setSaving(true);
     setError("");
@@ -252,7 +262,14 @@ function AddListingForm({
         </Field>
 
         <p className="font-bold text-gray-500">Property Photos</p>
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-blue-300 py-10">
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            addPhotos(e.dataTransfer.files);
+          }}
+          className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-blue-300 py-10 transition hover:bg-blue-50/50"
+        >
           <UploadCloud className="size-10 text-blue-400" />
           <span className="font-bold text-blue-500">
             Drag &amp; drop images here or click to upload
@@ -262,12 +279,38 @@ function AddListingForm({
           </span>
           <input
             type="file"
-            name="photos"
             accept="image/*"
             multiple
             className="hidden"
+            onChange={(e) => {
+              addPhotos(e.target.files);
+              e.target.value = ""; // let the same file be picked again after removing it
+            }}
           />
         </label>
+        {photos.length > 0 && (
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+            {photos.map((p, i) => (
+              <div key={p.url} className="group relative aspect-square overflow-hidden rounded-xl border border-gray-200">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
+                <img src={p.url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
+                {i === 0 && (
+                  <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    Cover
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removePhoto(p.url)}
+                  aria-label={`Remove photo ${i + 1}`}
+                  className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-white/90 text-red-500 shadow hover:bg-white"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field label="No. of Bedroom">
@@ -334,21 +377,28 @@ function AddListingForm({
               className={inputClass}
             />
           </Field>
-          <Field label="Choose Amenities and facilities">
-            <select
-              multiple
-              name="amenity_ids"
-              defaultValue={property?.amenities?.map((a) => String(a.id))}
-              className={inputClass}
-              size={1}
-            >
+          <fieldset className="md:col-span-2">
+            <legend className="mb-2 text-sm font-bold text-gray-500">
+              Amenities &amp; Facilities
+            </legend>
+            <div className="flex flex-wrap gap-2">
               {amenities.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.label}
-                </option>
+                <label key={a.id} className="cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="amenity_ids"
+                    value={a.id}
+                    defaultChecked={property?.amenities?.some((x) => x.id === a.id)}
+                    className="peer sr-only"
+                  />
+                  <span className="flex items-center gap-1.5 rounded-full border-2 border-[#E1AB18]/40 bg-white px-4 py-1.5 text-sm font-semibold text-gray-600 transition peer-checked:border-[#E1AB18] peer-checked:bg-[#FFF4D6] peer-checked:text-[#9A7300] peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 [&>svg]:hidden peer-checked:[&>svg]:block">
+                    <Check className="size-4" />
+                    {a.label}
+                  </span>
+                </label>
               ))}
-            </select>
-          </Field>
+            </div>
+          </fieldset>
         </div>
 
         {error && <p className="text-sm font-bold text-red-500">{error}</p>}
