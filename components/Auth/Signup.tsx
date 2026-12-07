@@ -103,9 +103,7 @@ export default function Signup({
             approved.
           </p>
           <Link
-            href="/"
-            // in the Header modal, "/" may be the current page: close the dialog too
-            onClick={(e) => e.currentTarget.closest("dialog")?.close()}
+            href="/homepage"
             className="mt-5 inline-block rounded-full bg-gradient-to-r from-[#3BA3F8] to-[#1D4EF5] px-10 py-3 font-semibold text-white"
           >
             Back to Home
@@ -220,13 +218,14 @@ export default function Signup({
             Sign In
           </button>
         ) : (
-          // plain <a>: full page load, so /login opens as a page, not the popup
-          <a
+          <Link
+            replace
+            scroll={false}
             href={isAgent ? "/login?role=agent" : "/login?role=user"}
             className="font-bold text-[#2C7BE5] "
           >
             Sign In
-          </a>
+          </Link>
         )}
       </p>
     </>

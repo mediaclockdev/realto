@@ -87,6 +87,8 @@ export default function Login({
           required
         />
         <Link
+          replace
+          scroll={false}
           href={`/forgot-password?role=${isAgent ? "agent" : "user"}`}
           className="block text-right text-sm font-bold text-[#2C7BE5]"
         >
@@ -108,6 +110,8 @@ export default function Login({
           </button>
         ) : (
           <Link
+            replace
+            scroll={false}
             href={isAgent ? "/signup?role=agent" : "/signup?role=user"}
             className="font-bold text-[#2C7BE5]"
           >

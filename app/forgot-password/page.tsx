@@ -1,6 +1,6 @@
-import ForgotPassword from "@/components/Auth/ForgotPassword";
+import HomePage from "@/app/homepage/page";
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ role?: string }> }) {
-  const { role } = await searchParams;
-  return <ForgotPassword role={role === "agent" ? "agent" : "user"} />;
+// Opened directly: the homepage, with the reset popup over it from app/@modal/forgot-password.
+export default function Page() {
+  return <HomePage />;
 }

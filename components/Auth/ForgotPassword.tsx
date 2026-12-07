@@ -53,7 +53,14 @@ const tokenOf = (json: ApiResult<unknown>) => {
   return d.reset_token ?? (json as TokenBag).reset_token ?? d.token ?? "";
 };
 
-export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
+// popup: rendered inside the login popup (user/agent), so no full-page wrapper
+export default function ForgotPassword({
+  role,
+  popup,
+}: {
+  role: keyof typeof flows;
+  popup?: boolean;
+}) {
   const flow = flows[role];
   const [token, setToken] = useState("");
   const [step, setStep] = useState<Step>("email");
@@ -93,9 +100,8 @@ export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
 
   const title = { email: flow.heading, otp: "Enter the code", reset: "Choose a new password", done: "Password changed" }[step];
 
-  return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#1E1E1E] p-2">
-      <section className="w-full max-w-lg rounded-2xl bg-white p-6 sm:rounded-3xl">
+  const content = (
+      <>
         <Image
           src={logo}
           alt="Realto"
@@ -136,9 +142,16 @@ export default function ForgotPassword({ role }: { role: keyof typeof flows }) {
             )}
           </form>
         )}
-        <Link href={flow.login} className="mt-4 block text-center text-sm font-bold text-[#2C7BE5]">
+        <Link replace scroll={false} href={flow.login} className="mt-4 block text-center text-sm font-bold text-[#2C7BE5]">
           ← Back to sign in
         </Link>
+      </>
+  );
+  if (popup) return content;
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-[#1E1E1E] p-2">
+      <section className="w-full max-w-lg rounded-2xl bg-white p-6 sm:rounded-3xl">
+        {content}
       </section>
     </main>
   );

@@ -490,9 +490,15 @@ export default function AdminPanelSettings() {
                         value={form[key] ?? ""}
                         readOnly={readOnly}
                         placeholder={placeholder}
-                        onChange={(e) =>
-                          setForm((f) => ({ ...f, [key]: e.target.value }))
-                        }
+                        inputMode={key === "date_format" ? "numeric" : undefined}
+                        onChange={(e) => {
+                          // date: digits and "/" only, no letters
+                          const v =
+                            key === "date_format"
+                              ? e.target.value.replace(/[^\d/]/g, "")
+                              : e.target.value;
+                          setForm((f) => ({ ...f, [key]: v }));
+                        }}
                         className={`w-full text-xl font-medium outline-none ${readOnly ? "text-gray-500" : "text-gray-900"}`}
                       />
                     </span>
