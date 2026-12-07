@@ -373,7 +373,7 @@ export default function HotelBookingPage() {
                   Log in to pre-fill your guest details and manage your booking
                 </p>
                 <Link
-                  href="/login"
+                  href="/login" scroll={false}
                   className="rounded-lg border border-[#5b8def] px-4 py-1.5 text-sm font-semibold text-[#5b8def]"
                 >
                   LOGIN
@@ -451,7 +451,7 @@ export default function HotelBookingPage() {
             <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
               <h2 className="text-sm font-bold text-[#343434]">
                 WHY <span className="text-[#5b8def]">SIGN UP</span> OR{" "}
-                <Link href="/login" className="text-[#5b8def]">
+                <Link href="/login" scroll={false} className="text-[#5b8def]">
                   LOGIN
                 </Link>
               </h2>

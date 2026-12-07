@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { usePagePath } from "@/lib/usePagePath";
 import blueglassbackground from "@/public/loginbg.webp";
 import usericon from "@/public/loginusericon.webp";
 import Link from "next/link";
@@ -10,8 +10,6 @@ import realtologogif1 from "@/public/Realto Logo - 1.webp";
 import realtologogif2 from "@/public/Realto Logo - 2.webp";
 import realtologogif3 from "@/public/Realto Logo - 3.webp";
 import realtologogif4 from "@/public/Realto Logo - 4.webp";
-import Login from "./Auth/Login";
-import Signup from "./Auth/Signup";
 // import avatar from "@/public/avatar.png";x
 
 const realtoLogos = [
@@ -22,12 +20,8 @@ const realtoLogos = [
 ];
 
 const Header = () => {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const [logoIndex, setLogoIndex] = useState(0);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const [view, setView] = useState<
-    "choose" | "login-user" | "login-agent" | "signup-user" | "signup-agent"
-  >("choose");
 
   useEffect(() => {
     const interval = setInterval(
@@ -95,11 +89,9 @@ const Header = () => {
             />
           </Link>
         </div>
-        <button
-          onClick={() => {
-            setView("choose");
-            dialogRef.current?.showModal();
-          }}
+        <Link
+          href="/login"
+          scroll={false}
           className={`relative flex shrink-0 cursor-pointer items-center gap-2 overflow-hidden transition-transform duration-200 active:scale-95 sm:h-12 sm:gap-2.5 sm:pr-6 ${
             isHome ? "lg:-top-10" : ""
           }`}
@@ -148,59 +140,8 @@ const Header = () => {
             loading="eager"
             className="relative w-24 h-auto sm:w-32"
           /> */}
-        </button>
+        </Link>
 
-        <dialog
-          ref={dialogRef}
-          onClick={(e) =>
-            e.target === dialogRef.current && dialogRef.current?.close()
-          }
-          className="m-auto w-[86vw] max-w-md max-h-[96dvh] overflow-y-auto rounded-xl  sm:px-5 pt-1 pb-3 bg-white text-gray-900 backdrop:bg-black/60 backdrop:backdrop-blur-sm"
-        >
-          {view === "choose" ? (
-            <>
-              <Image
-                src={realtoLogos[logoIndex]}
-                alt="Realto logo"
-                unoptimized
-                className="w-full h-auto max-h-[16dvh] object-contain mb-3"
-              />
-              <button
-                onClick={() => setView("login-user")}
-                className="block w-3/4 lg:w-full mx-auto cursor-pointer rounded-xl bg-[#5B93E0] py-3 sm:py-4 text-center text-base sm:text-xl font-bold text-white"
-              >
-                Continue as a User
-              </button>
-              <div className="flex items-center gap-3 sm:gap-4 my-4 sm:my-5">
-                <hr className="flex-1 border-gray-300" />
-                <span className="font-bold">Or</span>
-                <hr className="flex-1 border-gray-300" />
-              </div>
-              <button
-                onClick={() => setView("login-agent")}
-                className="block w-3/4 lg:w-full mx-auto cursor-pointer rounded-xl bg-[#2C63B5] py-3 sm:py-4 text-center text-base sm:text-xl font-bold text-white"
-              >
-                Continue as an Agent
-              </button>
-            </>
-          ) : view.startsWith("login") ? (
-            <Login
-              isAgent={view === "login-agent"}
-              onSwitch={() =>
-                setView(view === "login-agent" ? "signup-agent" : "signup-user")
-              }
-              onBack={() => setView("choose")}
-            />
-          ) : (
-            <Signup
-              isAgent={view === "signup-agent"}
-              onSwitch={() =>
-                setView(view === "signup-agent" ? "login-agent" : "login-user")
-              }
-              onBack={() => setView("choose")}
-            />
-          )}
-        </dialog>
       </div>
     </header>
   );

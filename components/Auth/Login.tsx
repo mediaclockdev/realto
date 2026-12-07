@@ -88,8 +88,6 @@ export default function Login({
         />
         <Link
           href={`/forgot-password?role=${isAgent ? "agent" : "user"}`}
-          // opened from the Header's login modal: close it, or it stays over the new page
-          onClick={(e) => e.currentTarget.closest("dialog")?.close()}
           className="block text-right text-sm font-bold text-[#2C7BE5]"
         >
           Forgot password?

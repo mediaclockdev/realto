@@ -220,12 +220,13 @@ export default function Signup({
             Sign In
           </button>
         ) : (
-          <Link
+          // plain <a>: full page load, so /login opens as a page, not the popup
+          <a
             href={isAgent ? "/login?role=agent" : "/login?role=user"}
             className="font-bold text-[#2C7BE5] "
           >
             Sign In
-          </Link>
+          </a>
         )}
       </p>
     </>

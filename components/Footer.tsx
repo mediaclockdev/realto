@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { usePathname } from "next/navigation";
+import { usePagePath } from "@/lib/usePagePath";
 import facebook from "../public/logos_facebook.svg";
 import instagram from "../public/logos_instagram.svg";
 import twitter from "../public/logos_twitter.svg";
@@ -12,7 +12,7 @@ import logo from "../public/footerlogo.svg";
 import Image from "next/image";
 
 const Footer = () => {
-  const pathname = usePathname();
+  const pathname = usePagePath();
   const isAuthRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/signup") ||

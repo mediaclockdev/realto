@@ -85,7 +85,7 @@ export default async function CheckoutPage({ searchParams }: PageProps) {
                 {hotel.location}
               </p>
               <Link
-                href="/login"
+                href="/login" scroll={false}
                 className="flex items-center gap-3 rounded-xl border border-[#0496FF] bg-[#C0E8FF] px-3 py-2 text-sm font-semibold text-[#343434]"
               >
                 <Image src={supersaverIcon} alt="gift" className="h-8 w-8" />{" "}
