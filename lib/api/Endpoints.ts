@@ -114,6 +114,20 @@ export const Endpoints = {
     delete: "/api/commercial-agencies/:id",
     export: "/api/commercial-agencies/export",
   },
+  propertyTypes: {
+    list: "/api/property-types",
+    create: "/api/property-types",
+    update: "/api/property-types/:id",
+    delete: "/api/property-types/:id",
+    export: "/api/property-types/export",
+  },
+  propertyCategories: {
+    list: "/api/property-categories",
+    create: "/api/property-categories",
+    update: "/api/property-categories/:id",
+    delete: "/api/property-categories/:id",
+    export: "/api/property-categories/export",
+  },
   adminProfile: {
     notificationSettings: "/api/admin/notifications/settings",
     loginAlerts: "/api/admin/login-alerts",
@@ -150,6 +164,9 @@ export const Endpoints = {
   },
   agentdashboard: {
     dashboardStats: "/api/dashboard/stats",
+    listingsOverview: "/api/agents/listings-overview",
+    topPerformingListings: "/api/dashboard/top-performing-listings",
+    leadsViewsOverview: "/api/dashboard/leads-views-overview",
   },
   agentleadManagement: {
     inquryListing: "/api/inquiries",

@@ -2,12 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image, { type StaticImageData } from "next/image";
+import { CircleCheck } from "lucide-react";
 import settingicon from "@/public/agentpanelicons/sidebarsettingsicon.svg";
 import profileicon from "@/public/agentpanelicons/sidebarprofileicon.svg";
 import securityicon from "@/public/agentpanelicons/settingsecurityicon.svg";
 import emailicon from "@/public/agentpanelicons/settingsemailicon.svg";
 import phoneicon from "@/public/agentpanelicons/settingsphoneicon.svg";
 import globeicon from "@/public/agentpanelicons/profileglobalicon.svg";
+import mailicon from "@/public/authicons/emailicon.svg";
+import landlineicon from "@/public/agentpanelicons/profiletelephoneicon.svg";
+import clockicon from "@/public/luxuryclockicon.svg";
 import bookingsicon from "@/public/userpanelicons/userpanelinspectionbookingicon.svg";
 import approvalicon from "@/public/userpanelicons/verifieddocumentsicon.svg";
 import agentsicon from "@/public/agentpanelicons/sidebarleadsmanagementicon.svg";
@@ -18,12 +22,16 @@ import eyeclosed from "@/public/authicons/eyeclosed.svg";
 import { isAxiosError } from "axios";
 import axiosClient from "@/lib/api/axiosClient";
 import { Endpoints } from "@/lib/api/Endpoints";
-import { categoryImages } from "@/lib/api/categories";
 
 const SOFT_SHADOW = "shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF]";
 const GOLD_BORDER = {
   background:
     "linear-gradient(135deg,#FFFFFF 0%,#ECEDF0 50%,#C2C6CD 100%) padding-box, linear-gradient(180deg,#BA9000 0%,#F7D257 50%,#BA9000 100%) border-box",
+};
+// white field, gold gradient border (admin profile design)
+const FIELD_BORDER = {
+  background:
+    "linear-gradient(#fff,#fff) padding-box, linear-gradient(90deg,#BA9000 0%,#F7D257 50%,#BA9000 100%) border-box",
 };
 const goldPill = `flex w-fit items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2 text-lg font-semibold md:px-4 md:text-2xl ${SOFT_SHADOW}`;
 
@@ -34,20 +42,30 @@ const tabs = [
 ] as const;
 
 // key = backend field (form-data on PUT /api/admin/profile); email is shown but not sent
-const profileFields = [
-  { key: "first_name", label: "First Name", icon: profileicon },
-  { key: "last_name", label: "Last Name", icon: profileicon },
-  { key: "email", label: "Email Address", icon: emailicon, readOnly: true },
+// ponytail: no calendar/coin icons in /public yet; add them to date_format/currency when supplied
+const profileFields: {
+  key: string;
+  label: string;
+  icon?: StaticImageData;
+  placeholder?: string;
+  readOnly?: boolean;
+  wide?: boolean;
+}[] = [
+  { key: "site_name", label: "Site Name", icon: globeicon },
+  { key: "email", label: "Email Address", icon: mailicon, readOnly: true },
   { key: "phone_number", label: "Phone Number", icon: phoneicon },
+  { key: "landline", label: "Landline", icon: landlineicon },
   {
     key: "default_time_zone",
     label: "Default Timezone",
     placeholder: "e.g. Australia/Sydney",
-    icon: globeicon,
+    icon: clockicon,
+    wide: true,
   },
-  { key: "date_format", label: "Date Format", placeholder: "e.g. DD/MM/YYYY" },
+  { key: "date_format", label: "Date Format", placeholder: "e.g. 21/05/2026" },
   { key: "currency", label: "Currency", placeholder: "e.g. AUD" },
 ];
+
 
 const notifyGroups = [
   {
@@ -243,8 +261,6 @@ const errText = (e: unknown, fallback: string) =>
 export default function AdminPanelSettings() {
   const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("profile");
   const [form, setForm] = useState<Record<string, string>>({});
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [photoUrl, setPhotoUrl] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -258,10 +274,6 @@ export default function AdminPanelSettings() {
           Object.fromEntries(
             profileFields.map((f) => [f.key, String(p[f.key] ?? "")]),
           ),
-        );
-        setPhotoUrl(
-          categoryImages({ id: 0, name: "", image: p.profile_picture })[0] ??
-            "",
         );
       })
       .catch(() => setMsg({ ok: false, text: "Couldn't load your profile" }));
@@ -376,14 +388,12 @@ export default function AdminPanelSettings() {
     profileFields.forEach(
       (f) => !f.readOnly && body.append(f.key, form[f.key] ?? ""),
     );
-    if (photo) body.append("profile_picture", photo);
     setSaving(true);
     try {
       const r = await axiosClient.put(Endpoints.adminProfile.update, body, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       setMsg({ ok: true, text: r.data?.message ?? "Profile updated" });
-      setPhoto(null);
     } catch (e) {
       setMsg({
         ok: false,
@@ -440,8 +450,9 @@ export default function AdminPanelSettings() {
       >
         {tab === "profile" && (
           <>
-            <span className="rounded-full bg-[#E5E7EB] px-6 py-2 font-serif text-2xl font-bold text-[#2495FF]">
+            <span className="inline-flex items-center gap-3 rounded-full bg-[#E5E7EB] py-1.5 pl-6 pr-2 font-serif text-2xl font-bold text-[#2495FF] shadow-[-6px_8px_14px_0_#999FB4]">
               Profile
+              <Image src={profileicon} alt="" className="size-10" />
             </span>
             <p className="mb-5 mt-4 font-serif text-xl italic text-[#64748B]">
               Configure general preferences for the system
@@ -453,37 +464,20 @@ export default function AdminPanelSettings() {
                 {msg.text}
               </p>
             )}
-            <label className="mb-5 flex w-fit cursor-pointer items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoUrl || undefined}
-                alt=""
-                className="size-20 rounded-full bg-gray-200 object-cover"
-              />
-              <span className="font-semibold text-[#2495FF]">
-                Change profile picture
-              </span>
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  setPhoto(f);
-                  setPhotoUrl(URL.createObjectURL(f));
-                }}
-              />
-            </label>
             <div className="grid gap-4 md:grid-cols-2">
               {profileFields.map(
-                ({ key, label, icon, readOnly, placeholder }) => (
+                ({ key, label, icon, readOnly, placeholder, wide }) => (
                   <label
                     key={key}
-                    className="flex items-center gap-3 rounded-xl border-2 border-[#E1AB18] px-4 py-2"
+                    style={FIELD_BORDER}
+                    className={`flex items-center gap-3 rounded-xl border-2 border-transparent py-1 pl-3 pr-1 ${wide ? "md:col-span-2" : ""}`}
                   >
-                    <span className="flex-1">
-                      <span className="block text-base text-gray-600">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-sm text-gray-500">
+                        <CircleCheck
+                          className="size-4 shrink-0 fill-[#3BB54A] text-white"
+                          aria-hidden
+                        />
                         {label}
                       </span>
                       <input
@@ -499,11 +493,11 @@ export default function AdminPanelSettings() {
                               : e.target.value;
                           setForm((f) => ({ ...f, [key]: v }));
                         }}
-                        className={`w-full text-xl font-medium outline-none ${readOnly ? "text-gray-500" : "text-gray-900"}`}
+                        className={`w-full bg-transparent text-lg outline-none ${readOnly ? "text-gray-500" : "text-gray-900"}`}
                       />
                     </span>
                     {icon && (
-                      <Image src={icon} alt="" className="size-12 shrink-0" />
+                      <Image src={icon} alt="" className="size-14 shrink-0 object-contain" />
                     )}
                   </label>
                 ),

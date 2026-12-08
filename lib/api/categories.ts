@@ -28,7 +28,7 @@ const fail = (error: unknown) => ({
 });
 
 // Admin-managed lists share one CRUD shape: categories, languages, …
-export type Resource = (typeof Endpoints)["categories" | "languages" | "agency" | "brokerages" | "hotels" | "studentPartners" | "commercialAgencies"];
+export type Resource = (typeof Endpoints)["categories" | "languages" | "agency" | "brokerages" | "hotels" | "studentPartners" | "commercialAgencies" | "propertyTypes" | "propertyCategories"];
 const withId = (path: string, id: number | string) => path.replace(":id", String(id));
 const multipart = { headers: { "Content-Type": "multipart/form-data" } };
 
@@ -45,7 +45,7 @@ export async function listItems(r: Resource, search = ""): Promise<ApiResult<Api
   try {
     const body = (await axiosClient.get(r.list, { params: search ? { search } : {} })).data;
     const d = body?.data ?? body;
-    const list = Array.isArray(d) ? d : d?.data ?? d?.categories ?? d?.languages ?? d?.agencies ?? d?.agency ?? d?.brokerages ?? d?.hotels ?? d?.partners ?? d?.student_partners ?? d?.commercial_agencies ?? [];
+    const list = Array.isArray(d) ? d : d?.data ?? d?.categories ?? d?.languages ?? d?.agencies ?? d?.agency ?? d?.brokerages ?? d?.hotels ?? d?.partners ?? d?.student_partners ?? d?.commercial_agencies ?? d?.property_types ?? d?.property_categories ?? [];
     return { success: body?.success ?? true, data: list };
   } catch (error) {
     return fail(error);
@@ -53,8 +53,8 @@ export async function listItems(r: Resource, search = ""): Promise<ApiResult<Api
 }
 
 // form-data, same fields as the backend's create request; update accepts any subset
-export const createItem = (r: Resource, form: FormData) =>
-  call(() => axiosClient.post(r.create, form, multipart));
+export const createItem = (r: Resource, body: FormData | Record<string, string>) =>
+  call(() => axiosClient.post(r.create, body, body instanceof FormData ? multipart : undefined));
 // Plain fields go as JSON (backends often don't parse multipart on PUT); FormData only when uploading files
 export const updateItem = (r: Resource, id: number | string, body: FormData | Record<string, string>) =>
   call(() => axiosClient.put(withId(r.update, id), body, body instanceof FormData ? multipart : undefined));

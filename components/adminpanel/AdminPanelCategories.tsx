@@ -47,6 +47,8 @@ const apis: Record<string, { endpoints: Resource; fields: string[]; csv: string 
   hotel: { endpoints: Endpoints.hotels, fields: ["name", "description"], csv: "hotels.csv" },
   studentResidency: { endpoints: Endpoints.studentPartners, fields: ["name", "description"], csv: "student-partners.csv" },
   commercial: { endpoints: Endpoints.commercialAgencies, fields: ["name", "description"], csv: "commercial-agencies.csv" },
+  propertyType: { endpoints: Endpoints.propertyTypes, fields: ["name", "description"], csv: "property-types.csv" },
+  propertyCategory: { endpoints: Endpoints.propertyCategories, fields: ["name"], csv: "property-categories.csv" },
 };
 
 const fromApi = (c: ApiCategory, id: number, group: string, fields: string[]): Category => ({
@@ -70,6 +72,12 @@ export default function AdminPanelCategories({ group }: { group: string }) {
   const current = bySlug(group)!;
   const imageLabel = "image" in current ? current.image : "Image";
   const multi = "multiImage" in current;
+  const noImage = "noImage" in current;
+  // JSON body for sections without images: plain fields + status
+  const jsonBody = (values: string[], active: boolean) => ({
+    ...Object.fromEntries(values.map((v, i) => [api.fields[i], v ?? ""]).filter(([k]) => k)),
+    status: active ? "active" : "inactive",
+  });
   const extraLabels = current.extras;
   const api = apis[group];
 
@@ -128,7 +136,9 @@ export default function AdminPanelCategories({ group }: { group: string }) {
     if (!api) return patch(c.id, p);
     const next = { ...c, ...p };
     let res;
-    if (c.apiId == null) {
+    if (c.apiId == null && noImage) {
+      res = await createItem(api.endpoints, jsonBody([next.name, ...next.extras], next.active));
+    } else if (c.apiId == null) {
       // row not in the API yet (just added) → create it
       const body = new FormData();
       [next.name, ...next.extras].forEach((v, i) => api.fields[i] && body.append(api.fields[i], v ?? ""));
@@ -183,6 +193,12 @@ export default function AdminPanelCategories({ group }: { group: string }) {
     if (!name) return;
     const files = (f.getAll("image") as File[]).filter((x) => x.size);
     const extras = extraLabels.map((_, i) => String(f.get(`extra${i}`)).trim());
+    if (api && noImage) {
+      const res = await createItem(api.endpoints, jsonBody([name, ...extras], true));
+      if (!res.success) return alert(res.message || "Could not add");
+      form.reset();
+      return load(q.trim());
+    }
     if (api) {
       const body = new FormData();
       [name, ...extras].forEach((v, i) => body.append(api.fields[i], v));
@@ -230,10 +246,12 @@ export default function AdminPanelCategories({ group }: { group: string }) {
             {extraLabels.map((l, i) => (
               <input key={`${current.slug}-${i}`} name={`extra${i}`} placeholder={l} className={field} />
             ))}
-            <label className={`${field} flex cursor-pointer items-center gap-2 text-sm text-gray-600`}>
-              {imageLabel}
-              <input name="image" type="file" accept="image/*" multiple={multi} className="w-44 text-xs" />
-            </label>
+            {!noImage && (
+              <label className={`${field} flex cursor-pointer items-center gap-2 text-sm text-gray-600`}>
+                {imageLabel}
+                <input name="image" type="file" accept="image/*" multiple={multi} className="w-44 text-xs" />
+              </label>
+            )}
             <button
               className={`flex items-center gap-2 rounded-xl border-2 border-transparent px-3 py-1.5 font-semibold text-[#E1AB18] ${SOFT_SHADOW}`}
               style={GOLD_BORDER}
@@ -280,7 +298,7 @@ export default function AdminPanelCategories({ group }: { group: string }) {
           <table className="w-full min-w-[700px] text-left">
             <thead className="bg-[#EAF2FC] text-sm font-semibold text-[#0A7BD6]">
               <tr>
-                {[imageLabel, "Name", ...extraLabels, "Status", "Action"].map((c, i) => (
+                {[...(noImage ? [] : [imageLabel]), "Name", ...extraLabels, "Status", "Action"].map((c, i) => (
                   <th key={i} className="px-4 py-3">{c}</th>
                 ))}
               </tr>
@@ -296,7 +314,7 @@ export default function AdminPanelCategories({ group }: { group: string }) {
                     commit(c, [...e.currentTarget.querySelectorAll<HTMLInputElement>("input[data-edit]")].map((i) => i.value.trim()));
                   }}
                 >
-                  <td className="px-4 py-3">
+                  {!noImage && <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
                       {!multi && (
                         // single-image sections (flag, logo): click or hover the image to replace it
@@ -358,7 +376,7 @@ export default function AdminPanelCategories({ group }: { group: string }) {
                         </label>
                       )}
                     </div>
-                  </td>
+                  </td>}
                   <td className="px-4 py-3 font-semibold">
                     {editing === c.id ? (
                       <input data-edit autoFocus defaultValue={c.name} className={field} onKeyDown={blurOnEnter} />

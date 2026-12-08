@@ -122,7 +122,16 @@ export default function Signup({
         >
           ← Back
         </button>
-      ) : null}
+      ) : (
+        <Link
+          replace
+          scroll={false}
+          href="/login"
+          className="mb-2 block text-sm font-bold text-[#2C63B5]"
+        >
+          ← Back
+        </Link>
+      )}
       <Image
         src={logo}
         alt="Realto"

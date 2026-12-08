@@ -4,7 +4,15 @@ import { Skeleton } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
-import { PlusCircle, UploadCloud, Gavel, XCircle, Search, X, Check } from "lucide-react";
+import {
+  PlusCircle,
+  UploadCloud,
+  Gavel,
+  XCircle,
+  Search,
+  X,
+  Check,
+} from "lucide-react";
 
 import AgentPanelRightRail from "./AgentPanelRightRail";
 import PropertyListingCard from "@/components/PropertyListing/PropertyListingCard";
@@ -20,6 +28,8 @@ import {
   type PropertyStats,
 } from "@/lib/api/properties";
 import type { ListingProperty } from "@/lib/properties/types";
+import { listItems } from "@/lib/api/categories";
+import { Endpoints } from "@/lib/api/Endpoints";
 import type { ListingVariant } from "@/lib/listings/types";
 import { newlyListedBuyProperties } from "@/lib/properties/buy/sections";
 import mylistingsicon from "@/public/agentpanelicons/sidebarmylistingicon.svg";
@@ -97,8 +107,6 @@ function Field({
 const inputClass =
   "w-full bg-transparent text-base font-medium text-gray-900 outline-none placeholder:text-gray-900";
 
-const propertyTypes = ["Apartment", "Villa", "House", "Townhouse", "Studio"];
-const categories = ["Residential", "Commercial", "Land", "Industrial"];
 // ponytail: ids hardcoded; fetch /api/amenities once the endpoint exists.
 const amenities = [
   { id: 1, label: "Pool" },
@@ -119,14 +127,31 @@ function AddListingForm({
 }) {
   const [tab, setTab] = useState(property?.purpose ?? "Buy");
   const [saving, setSaving] = useState(false);
+  const [propertyTypes, setPropertyTypes] = useState<string[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  useEffect(() => {
+    const activeNames = (r: Awaited<ReturnType<typeof listItems>>) =>
+      (r.data ?? []).filter((t) => t.status !== "inactive").map((t) => t.name);
+    listItems(Endpoints.propertyTypes).then((r) =>
+      setPropertyTypes(activeNames(r)),
+    );
+    listItems(Endpoints.propertyCategories).then((r) =>
+      setCategories(activeNames(r)),
+    );
+  }, []);
   const [error, setError] = useState("");
   // picked photos, kept in state so they can be previewed and removed before upload
   const [photos, setPhotos] = useState<{ file: File; url: string }[]>([]);
   const MAX_PHOTOS = 10;
   function addPhotos(files: FileList | null) {
-    const picked = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
+    const picked = Array.from(files ?? []).filter((f) =>
+      f.type.startsWith("image/"),
+    );
     setPhotos((prev) => {
-      const next = [...prev, ...picked.map((file) => ({ file, url: URL.createObjectURL(file) }))];
+      const next = [
+        ...prev,
+        ...picked.map((file) => ({ file, url: URL.createObjectURL(file) })),
+      ];
       if (next.length > MAX_PHOTOS) toast.error(`Up to ${MAX_PHOTOS} images`);
       next.slice(MAX_PHOTOS).forEach((p) => URL.revokeObjectURL(p.url));
       return next.slice(0, MAX_PHOTOS);
@@ -145,7 +170,10 @@ function AddListingForm({
     body.set("purpose", tab);
     body.set("is_auction", String(el.is_auction.checked));
     // checkboxes post repeated keys; API wants a JSON id array
-    body.set("amenity_ids", JSON.stringify(body.getAll("amenity_ids").map(Number)));
+    body.set(
+      "amenity_ids",
+      JSON.stringify(body.getAll("amenity_ids").map(Number)),
+    );
 
     // photos come from state (the input is cleared after each pick); an edit
     // with no new files must not blank out existing photos, so send none then
@@ -181,7 +209,7 @@ function AddListingForm({
         {/* Tabs + auction toggle */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-3">
-            {["Buy", "Rent", "Commercial", "Land"].map((t) => (
+            {["Buy", "Rent"].map((t) => (
               <button
                 key={t}
                 type="button"
@@ -211,26 +239,34 @@ function AddListingForm({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field label="Property Type">
             <select
+              // remount once types load so defaultValue can select the saved type
+              key={propertyTypes.length}
               name="type"
               className={inputClass}
               defaultValue={property?.type ?? ""}
             >
               <option value="">Select Property Type</option>
-              {propertyTypes.map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+              {/* keep an old listing's type selectable even if it's no longer in the list */}
+              {[...new Set([...propertyTypes, property?.type ?? ""])]
+                .filter(Boolean)
+                .map((p) => (
+                  <option key={p}>{p}</option>
+                ))}
             </select>
           </Field>
           <Field label="Category of Property">
             <select
+              key={categories.length}
               name="category"
               className={inputClass}
               defaultValue={property?.category ?? ""}
             >
               <option value="">Select Category</option>
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
+              {[...new Set([...categories, property?.category ?? ""])]
+                .filter(Boolean)
+                .map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
             </select>
           </Field>
           <Field label="Property Title">
@@ -291,9 +327,16 @@ function AddListingForm({
         {photos.length > 0 && (
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
             {photos.map((p, i) => (
-              <div key={p.url} className="group relative aspect-square overflow-hidden rounded-xl border border-gray-200">
+              <div
+                key={p.url}
+                className="group relative aspect-square overflow-hidden rounded-xl border border-gray-200"
+              >
                 {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
-                <img src={p.url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
+                <img
+                  src={p.url}
+                  alt={`Photo ${i + 1}`}
+                  className="size-full object-cover"
+                />
                 {i === 0 && (
                   <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
                     Cover
@@ -388,7 +431,9 @@ function AddListingForm({
                     type="checkbox"
                     name="amenity_ids"
                     value={a.id}
-                    defaultChecked={property?.amenities?.some((x) => x.id === a.id)}
+                    defaultChecked={property?.amenities?.some(
+                      (x) => x.id === a.id,
+                    )}
                     className="peer sr-only"
                   />
                   <span className="flex items-center gap-1.5 rounded-full border-2 border-[#E1AB18]/40 bg-white px-4 py-1.5 text-sm font-semibold text-gray-600 transition peer-checked:border-[#E1AB18] peer-checked:bg-[#FFF4D6] peer-checked:text-[#9A7300] peer-focus-visible:ring-2 peer-focus-visible:ring-blue-400 [&>svg]:hidden peer-checked:[&>svg]:block">
