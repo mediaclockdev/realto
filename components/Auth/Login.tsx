@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import Link from "next/link";
 import AuthInput, { authTagline, AuthButton } from "./AuthInput";
@@ -193,9 +193,10 @@ export default function Login({
                 (window as any).AppleID?.auth.init({
                   clientId: APPLE_CLIENT_ID,
                   scope: "name email",
-                  // popup (web_message) mode: Apple posts the result to this origin, so it must be
-                  // the page's own origin AND be registered as a Return URL on the Services ID
-                  redirectURI: window.location.origin,
+                  // the Return URL registered on the Services ID (this one already works with Apple)
+                  redirectURI:
+                    process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI ||
+                    window.location.origin,
                   usePopup: true,
                 })
               }
@@ -226,8 +227,10 @@ const socialClass =
 // Apple Services ID (Sign in with Apple for web); button hidden until set
 const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
 
-// Google OAuth popup (implicit flow); /google-callback posts the id_token back here
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
+// Google's own button (Google Identity Services): needs only "Authorized JavaScript origins", no redirect URI.
+// It hands back the id_token the API expects; wrapped in our gold border to sit with the Apple button.
 function GoogleButton({
   onToken,
   onError,
@@ -235,74 +238,47 @@ function GoogleButton({
   onToken: (idToken: string) => void;
   onError: (message: string) => void;
 }) {
-  function onClick() {
-    if (!GOOGLE_CLIENT_ID)
-      return onError("Google sign-in isn't configured yet");
-    const state = crypto.randomUUID();
-    const url =
-      "https://accounts.google.com/o/oauth2/v2/auth?" +
-      new URLSearchParams({
-        client_id: GOOGLE_CLIENT_ID,
-        response_type: "id_token",
-        scope: "openid email profile",
-        redirect_uri: `${window.location.origin}/google-callback`,
-        nonce: crypto.randomUUID(),
-        state,
-        prompt: "select_account",
-      });
-    const w = 500,
-      h = 600;
-    const left = window.screenX + (window.outerWidth - w) / 2;
-    const top = window.screenY + (window.outerHeight - h) / 2;
-    const popup = window.open(
-      url,
-      "google-auth",
-      `width=${w},height=${h},left=${left},top=${top}`,
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const cb = useRef(onToken);
+  useEffect(() => {
+    cb.current = onToken;
+  });
+
+  useEffect(() => {
+    const g = (window as any).google?.accounts?.id;
+    if (!ready || !g || !ref.current || !GOOGLE_CLIENT_ID) return;
+    g.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: (r: { credential: string }) => cb.current(r.credential),
+    });
+    g.renderButton(ref.current, {
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      width: Math.min(ref.current.offsetWidth || 320, 400), // GIS max is 400
+    });
+  }, [ready]);
+
+  if (!GOOGLE_CLIENT_ID)
+    return (
+      <button
+        type="button"
+        onClick={() => onError("Google sign-in isn't configured yet")}
+        className={socialClass}
+      >
+        <span className="flex-1 text-center text-lg text-gray-700">
+          Continue with Google
+        </span>
+      </button>
     );
-    if (!popup) return onError("Pop-up blocked. Allow pop-ups and try again.");
-    onError("");
-
-    function handle(d: any) {
-      if (d?.source !== "google-auth" || d.state !== state) return;
-      window.removeEventListener("message", onMessage);
-      window.removeEventListener("storage", onStorage);
-      if (d.id_token) onToken(d.id_token);
-      else onError("Google sign-in failed or was cancelled.");
-    }
-    // ponytail: listener lingers if the popup is closed without a reply; harmless (state never matches again)
-    function onMessage(e: MessageEvent) {
-      if (e.origin === window.location.origin) handle(e.data);
-    }
-    function onStorage(e: StorageEvent) {
-      if (e.key === "google-auth" && e.newValue) handle(JSON.parse(e.newValue));
-    }
-    window.addEventListener("message", onMessage);
-    window.addEventListener("storage", onStorage);
-  }
-
   return (
-    <button type="button" onClick={onClick} className={socialClass}>
-      <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
-        <path
-          fill="#4285F4"
-          d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"
-        />
-        <path
-          fill="#34A853"
-          d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"
-        />
-        <path
-          fill="#FBBC05"
-          d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.8l4-3z"
-        />
-        <path
-          fill="#EA4335"
-          d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"
-        />
-      </svg>
-      <span className="flex-1 text-center text-lg text-gray-700">
-        Continue with Google
-      </span>
-    </button>
+    <div className="rounded-xl border-2 border-[#C9A227] bg-white px-4 py-2">
+      <Script
+        src="https://accounts.google.com/gsi/client"
+        onReady={() => setReady(true)}
+      />
+      <div ref={ref} className="flex w-full justify-center" />
+    </div>
   );
 }
