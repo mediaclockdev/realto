@@ -38,6 +38,7 @@ export default function Login({
 
   async function onApple() {
     setError("");
+    if (!APPLE_CLIENT_ID) return setError("Apple sign-in isn't configured yet");
     const AppleID = (window as any).AppleID;
     if (!AppleID) return setError("Apple sign-in is still loading, try again");
     try {
@@ -156,9 +157,12 @@ export default function Login({
       </div>
 
       <div className="space-y-3">
-        <GoogleButton onToken={onGoogle} />
-        {APPLE_CLIENT_ID && (
-          <>
+        <GoogleButton
+          onToken={onGoogle}
+          onMissing={() => setError("Google sign-in isn't configured yet")}
+        />
+        <>
+          {APPLE_CLIENT_ID && (
             <Script
               src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js"
               onReady={() =>
@@ -171,21 +175,21 @@ export default function Login({
                 })
               }
             />
-            <button type="button" onClick={onApple} className={socialClass}>
-              <svg
-                viewBox="0 0 24 24"
-                className="h-6 w-6"
-                fill="currentColor"
-                aria-hidden
-              >
-                <path d="M16.4 12.8c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.7 2.2 1.1 0 1.5-.7 2.8-.7s1.7.7 2.9.7 2-1.1 2.7-2.1c.8-1.2 1.2-2.4 1.2-2.5 0 0-2.2-.9-2.2-3.6zM14.3 5.9c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2z" />
-              </svg>
-              <span className="flex-1 text-center text-lg text-gray-700">
-                Continue with Apple
-              </span>
-            </button>
-          </>
-        )}
+          )}
+          <button type="button" onClick={onApple} className={socialClass}>
+            <svg
+              viewBox="0 0 24 24"
+              className="h-6 w-6"
+              fill="currentColor"
+              aria-hidden
+            >
+              <path d="M16.4 12.8c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.7 2.2 1.1 0 1.5-.7 2.8-.7s1.7.7 2.9.7 2-1.1 2.7-2.1c.8-1.2 1.2-2.4 1.2-2.5 0 0-2.2-.9-2.2-3.6zM14.3 5.9c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2z" />
+            </svg>
+            <span className="flex-1 text-center text-lg text-gray-700">
+              Continue with Apple
+            </span>
+          </button>
+        </>
       </div>
     </>
   );
@@ -199,7 +203,13 @@ const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
 
 // Google's own sign-in button (Google Identity Services); it hands back the id_token the API expects
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
+function GoogleButton({
+  onToken,
+  onMissing,
+}: {
+  onToken: (idToken: string) => void;
+  onMissing: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const cb = useRef(onToken);
@@ -220,7 +230,33 @@ function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
     });
   }, [ready]);
 
-  if (!GOOGLE_CLIENT_ID) return null;
+  // no client ID: same-looking placeholder that explains instead of signing in
+  if (!GOOGLE_CLIENT_ID)
+    return (
+      <button type="button" onClick={onMissing} className={socialClass}>
+        <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
+          <path
+            fill="#4285F4"
+            d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"
+          />
+          <path
+            fill="#34A853"
+            d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"
+          />
+          <path
+            fill="#FBBC05"
+            d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.8l4-3z"
+          />
+          <path
+            fill="#EA4335"
+            d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"
+          />
+        </svg>
+        <span className="flex-1 text-center text-lg text-gray-700">
+          Continue with Google
+        </span>
+      </button>
+    );
   return (
     <>
       <Script
