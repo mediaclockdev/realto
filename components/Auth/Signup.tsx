@@ -79,38 +79,7 @@ export default function Signup({
       />
     );
 
-  if (done)
-    return (
-      <>
-        <h1 className="text-center text-2xl font-bold text-[#1f2a28]">
-          Request Submitted
-        </h1>
-
-        <Image
-          src={logo}
-          alt="Realto"
-          unoptimized
-          className="mx-auto h-auto w-full max-w-xs max-h-[20dvh] object-contain"
-        />
-        <div className="rounded-2xl bg-white p-5 text-center shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
-          <Clock className="mx-auto h-12 w-12 text-[#C9A227]" aria-hidden />
-          <h2 className="mt-3 text-xl font-semibold text-[#1f2a28]">
-            Awaiting Admin Approval
-          </h2>
-          <p className="mt-2 font-serif text-sm italic text-gray-600">
-            Your account has been verified. Our admin team will review your
-            agent request, and we&apos;ll notify you by email once it&apos;s
-            approved.
-          </p>
-          <Link
-            href="/homepage"
-            className="mt-5 inline-block rounded-full bg-gradient-to-r from-[#3BA3F8] to-[#1D4EF5] px-10 py-3 font-semibold text-white"
-          >
-            Back to Home
-          </Link>
-        </div>
-      </>
-    );
+  if (done) return <AwaitingApproval />;
 
   return (
     <>
@@ -242,3 +211,37 @@ export default function Signup({
 }
 
 // testing
+
+// shown to an agent the admin hasn't approved yet (after signup, or on login)
+export function AwaitingApproval() {
+  return (
+    <>
+      <h1 className="text-center text-2xl font-bold text-[#1f2a28]">
+        Request Submitted
+      </h1>
+
+      <Image
+        src={logo}
+        alt="Realto"
+        unoptimized
+        className="mx-auto h-auto w-full max-w-xs max-h-[20dvh] object-contain"
+      />
+      <div className="rounded-2xl bg-white p-5 text-center shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
+        <Clock className="mx-auto h-12 w-12 text-[#C9A227]" aria-hidden />
+        <h2 className="mt-3 text-xl font-semibold text-[#1f2a28]">
+          Awaiting Admin Approval
+        </h2>
+        <p className="mt-2 font-serif text-sm italic text-gray-600">
+          Your account has been verified. Our admin team will review your agent
+          request, and we&apos;ll notify you by email once it&apos;s approved.
+        </p>
+        <Link
+          href="/homepage"
+          className="mt-5 inline-block rounded-full bg-gradient-to-r from-[#3BA3F8] to-[#1D4EF5] px-10 py-3 font-semibold text-white"
+        >
+          Back to Home
+        </Link>
+      </div>
+    </>
+  );
+}

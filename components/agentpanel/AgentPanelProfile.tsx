@@ -7,7 +7,11 @@ import { useEffect, useState } from "react";
 import { getAgentProfile, updateAgentProfile, Agent } from "@/lib/api/profile";
 import toast from "react-hot-toast";
 
-import { getAgentDashboard, photoUrl, type DashboardStats } from "@/lib/api/properties";
+import {
+  getAgentDashboard,
+  photoUrl,
+  type DashboardStats,
+} from "@/lib/api/properties";
 import linkedinIcon from "@/public/logos_linkedin.svg";
 import instagramIcon from "@/public/logos_instagram.svg";
 import facebookIcon from "@/public/logos_facebook.svg";
@@ -143,6 +147,7 @@ function FieldBox({
   image,
   valid,
   full,
+  rules,
 }: {
   label: string;
   value: string;
@@ -150,6 +155,8 @@ function FieldBox({
   image?: StaticImageData;
   valid: boolean;
   full?: boolean;
+  // native validation attrs (required, type, pattern...): the browser blocks submit and shows the message
+  rules?: React.InputHTMLAttributes<HTMLInputElement>;
 }) {
   return (
     <label
@@ -166,6 +173,7 @@ function FieldBox({
           type="text"
           name={name}
           defaultValue={value}
+          {...rules}
           className="mt-0.5 w-full text-xl text-gray-900 outline-none placeholder:text-gray-400"
         />
       </span>
@@ -180,6 +188,12 @@ function FieldBox({
     </label>
   );
 }
+
+const PHONE = {
+  type: "tel",
+  pattern: "\\+?[0-9 ]{8,15}",
+  title: "8-15 digits, may start with + (spaces allowed)",
+};
 
 export default function AgentPanelProfile() {
   const [agent, setAgent] = useState<Agent | null>(null);
@@ -205,6 +219,7 @@ export default function AgentPanelProfile() {
     {
       label: "Full Name",
       name: "name",
+      rules: { required: true, minLength: 2 },
       value: agent?.name || "",
       image: licenseIcon,
       valid: !!agent?.name,
@@ -212,6 +227,7 @@ export default function AgentPanelProfile() {
     {
       label: "Email Address",
       name: "email",
+      rules: { required: true, type: "email" },
       value: agent?.email || "",
       image: mailIcon,
       valid: !!agent?.email,
@@ -219,6 +235,7 @@ export default function AgentPanelProfile() {
     {
       label: "Phone Number",
       name: "phone",
+      rules: { required: true, ...PHONE },
       value: agent?.phone || "",
       image: mobileIcon,
       valid: !!agent?.phone,
@@ -226,6 +243,7 @@ export default function AgentPanelProfile() {
     {
       label: "Landline",
       name: "landline_no",
+      rules: PHONE,
       value: agent?.landline_no || "",
       image: telephoneIcon,
       valid: !!agent?.landline_no,
@@ -233,6 +251,7 @@ export default function AgentPanelProfile() {
     {
       label: "Address",
       name: "address",
+      rules: { required: true },
       value: agent?.address || "",
       image: locationIcon,
       valid: !!agent?.address,
@@ -241,6 +260,7 @@ export default function AgentPanelProfile() {
     {
       label: "Company Name",
       name: "company_name",
+      rules: { required: true },
       value: agent?.company_name || "",
       valid: !!agent?.company_name,
     },
@@ -253,6 +273,7 @@ export default function AgentPanelProfile() {
     {
       label: "Website",
       name: "website",
+      rules: { type: "url", placeholder: "https://" },
       value: agent?.website || "",
       image: globeIcon,
       valid: !!agent?.website,
@@ -265,9 +286,27 @@ export default function AgentPanelProfile() {
       valid: !!agent?.company_address,
       full: true,
     },
-    { label: "Member Since (Year)", name: "member_since", value: agent?.member_since || "", valid: !!agent?.member_since },
-    { label: "License No.", name: "license_no", value: agent?.license_no || "", valid: !!agent?.license_no },
-    { label: "Total Experience (Years)", name: "total_experience", value: agent?.total_experience?.toString() || "", valid: !!agent?.total_experience },
+    {
+      label: "Member Since (Year)",
+      name: "member_since",
+      value: agent?.member_since || "",
+      rules: { type: "number", min: 1950, max: new Date().getFullYear() },
+      valid: !!agent?.member_since,
+    },
+    {
+      label: "License No.",
+      name: "license_no",
+      value: agent?.license_no || "",
+      rules: { required: true },
+      valid: !!agent?.license_no,
+    },
+    {
+      label: "Total Experience (Years)",
+      name: "total_experience",
+      value: agent?.total_experience?.toString() || "",
+      rules: { type: "number", min: 0, max: 70 },
+      valid: !!agent?.total_experience,
+    },
   ];
   const bio = {
     label: "About / Bio",
@@ -282,9 +321,15 @@ export default function AgentPanelProfile() {
     const v: unknown = agent?.languages;
     let list: unknown = v;
     if (typeof v === "string") {
-      try { list = JSON.parse(v); } catch { list = v.split(","); }
+      try {
+        list = JSON.parse(v);
+      } catch {
+        list = v.split(",");
+      }
     }
-    return Array.isArray(list) ? list.map((l) => String(l).trim().toLowerCase()) : [];
+    return Array.isArray(list)
+      ? list.map((l) => String(l).trim().toLowerCase())
+      : [];
   })();
 
   async function onSave(e: React.FormEvent<HTMLFormElement>) {
@@ -326,7 +371,12 @@ export default function AgentPanelProfile() {
           <div className="flex items-center gap-4">
             <div className="relative">
               <Image
-                src={preview || (agent?.image ? photoUrl(agent.image) : "/agentpanelicons/sidebarprofileicon.svg")}
+                src={
+                  preview ||
+                  (agent?.image
+                    ? photoUrl(agent.image)
+                    : "/agentpanelicons/sidebarprofileicon.svg")
+                }
                 unoptimized={!!preview}
                 alt={agent?.name || "Profile Picture"}
                 width={240}
@@ -355,14 +405,18 @@ export default function AgentPanelProfile() {
               </label>
             </div>
             <div>
-              <p className="text-3xl font-bold text-[#2495FF]">
-                {agent?.name}
-              </p>
+              <p className="text-3xl font-bold text-[#2495FF]">{agent?.name}</p>
               <p className="text-lg text-[#424656] font-medium">
                 {[agent?.title, agent?.address].filter(Boolean).join(" • ")}
               </p>
               <p className="text-base text-[#737687] font-medium">
-                {agent?.created_at && "Member since "}{agent?.created_at ? new Date(agent.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : ""}
+                {agent?.created_at && "Member since "}
+                {agent?.created_at
+                  ? new Date(agent.created_at).toLocaleDateString("en-US", {
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : ""}
               </p>
             </div>
           </div>
@@ -388,7 +442,9 @@ export default function AgentPanelProfile() {
 
               <div>
                 <p className="text-lg font-bold text-[#0496FF]">{label}</p>
-                <p className="text-2xl font-bold text-[#191C1E]">{dash?.[key] ?? "–"}</p>
+                <p className="text-2xl font-bold text-[#191C1E]">
+                  {dash?.[key] ?? "–"}
+                </p>
               </div>
             </div>
           ))}
@@ -412,6 +468,7 @@ export default function AgentPanelProfile() {
                 <textarea
                   rows={3}
                   name="bio"
+                  maxLength={1000}
                   defaultValue={bio.value}
                   className="mt-0.5 w-full resize-none text-xl text-gray-900 outline-none"
                 />
@@ -464,31 +521,37 @@ export default function AgentPanelProfile() {
             {languages.map(({ name, native, flag }) => {
               const checked = spoken.includes(name.toLowerCase());
               return (
-              <label
-                key={name}
-                className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#E1AB18] px-3 py-1.5"
-              >
-                <input type="checkbox" name="lang" value={name} defaultChecked={checked} className="peer sr-only" />
-                <span className="flex size-3 shrink-0 items-center justify-center rounded-full border-2 border-[#2495FF] peer-checked:border-green-500 peer-checked:bg-green-500 [&>svg]:hidden peer-checked:[&>svg]:block">
-                  <CheckCircle2 className="size-4 text-white" />
-                </span>
-                <div className="relative h-9 w-10">
-                  <Image
-                    src={flag}
-                    alt=""
-                    width={60}
-                    height={60}
-                    className="absolute -top-4 rounded-full object-cover"
+                <label
+                  key={name}
+                  className="flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-[#E1AB18] px-3 py-1.5"
+                >
+                  <input
+                    type="checkbox"
+                    name="lang"
+                    value={name}
+                    defaultChecked={checked}
+                    className="peer sr-only"
                   />
-                </div>
-                <span className="min-w-0 flex-1">
-                  <span className="text-base font-semibold text-gray-900">
-                    {name}
-                  </span>{" "}
-                  <span className="text-sm text-gray-400">{native}</span>
-                </span>
-              </label>
-            );
+                  <span className="flex size-3 shrink-0 items-center justify-center rounded-full border-2 border-[#2495FF] peer-checked:border-green-500 peer-checked:bg-green-500 [&>svg]:hidden peer-checked:[&>svg]:block">
+                    <CheckCircle2 className="size-4 text-white" />
+                  </span>
+                  <div className="relative h-9 w-10">
+                    <Image
+                      src={flag}
+                      alt=""
+                      width={60}
+                      height={60}
+                      className="absolute -top-4 rounded-full object-cover"
+                    />
+                  </div>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-base font-semibold text-gray-900">
+                      {name}
+                    </span>{" "}
+                    <span className="text-sm text-gray-400">{native}</span>
+                  </span>
+                </label>
+              );
             })}
           </div>
         </div>

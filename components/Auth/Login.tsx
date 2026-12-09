@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import Link from "next/link";
 import AuthInput, { authTagline, AuthButton } from "./AuthInput";
+import { AwaitingApproval } from "./Signup";
 import { appleLogin, googleLogin, login, userLogin } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
 import passwordIconView from "@/public/authicons/eyeopen.svg";
@@ -22,18 +23,46 @@ export default function Login({
 }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [awaiting, setAwaiting] = useState(false);
+
+  // every login path ends here: unapproved agent -> approval screen, failure -> message, else sign in
+  // ponytail: "unapproved" = 403 or is_approved false in the reply, same assumption as VerifyOtp
+  function finish(
+    json: {
+      success: boolean;
+      message?: string;
+      status?: number;
+      data?: unknown;
+    },
+    fallback: string,
+  ) {
+    const agent = (json.data as any)?.agent ?? (json as any).agent;
+    const approved = agent?.is_approved;
+    if (
+      isAgent &&
+      (json.status === 403 || approved === false || approved === 0)
+    )
+      return setAwaiting(true);
+    if (!json.success) return setError(json.message ?? fallback);
+    signedIn(json);
+  }
 
   function signedIn(json: { data?: unknown }) {
     const token = (json as any).token || (json.data as any)?.token;
     if (token) localStorage.setItem("token", token);
-    window.location.href = isAgent ? "/agentpanel" : "/userpanel";
+    // no "first login" flag from the API: an agent with no phone or company yet hasn't filled their profile
+    const agent = (json.data as any)?.agent ?? (json as any).agent;
+    const incomplete = !agent?.phone || !agent?.company_name;
+    window.location.href = !isAgent
+      ? "/userpanel"
+      : incomplete
+        ? "/agentpanel/profile"
+        : "/agentpanel";
   }
 
   async function onGoogle(idToken: string) {
     setError("");
-    const json = await googleLogin(isAgent, idToken);
-    if (!json.success) return setError(json.message ?? "Google sign-in failed");
-    signedIn(json);
+    finish(await googleLogin(isAgent, idToken), "Google sign-in failed");
   }
 
   async function onApple() {
@@ -43,10 +72,10 @@ export default function Login({
     if (!AppleID) return setError("Apple sign-in is still loading, try again");
     try {
       const r = await AppleID.auth.signIn();
-      const json = await appleLogin(isAgent, r.authorization.id_token);
-      if (!json.success)
-        return setError(json.message ?? "Apple sign-in failed");
-      signedIn(json);
+      finish(
+        await appleLogin(isAgent, r.authorization.id_token),
+        "Apple sign-in failed",
+      );
     } catch (e: any) {
       // closing the popup isn't an error worth showing
       if (e?.error !== "popup_closed_by_user") setError("Apple sign-in failed");
@@ -62,17 +91,15 @@ export default function Login({
       const json = isAgent
         ? await login({ ...body, role: "agent" })
         : await userLogin(body);
-      // API rejects unapproved agents with its own message
-      if (!json.success)
-        return setError(json.message ?? "Invalid email or password");
-
-      signedIn(json);
+      finish(json, "Invalid email or password");
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setPending(false);
     }
   }
+
+  if (awaiting) return <AwaitingApproval />;
 
   return (
     <>
@@ -226,44 +253,53 @@ function GoogleButton({
       theme: "outline",
       size: "large",
       text: "continue_with",
-      width: ref.current.offsetWidth || 320,
+      width: Math.min(ref.current.offsetWidth || 320, 400), // GIS max is 400
     });
   }, [ready]);
 
-  // no client ID: same-looking placeholder that explains instead of signing in
-  if (!GOOGLE_CLIENT_ID)
-    return (
-      <button type="button" onClick={onMissing} className={socialClass}>
-        <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
-          <path
-            fill="#4285F4"
-            d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"
-          />
-          <path
-            fill="#34A853"
-            d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"
-          />
-          <path
-            fill="#FBBC05"
-            d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.8l4-3z"
-          />
-          <path
-            fill="#EA4335"
-            d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"
-          />
-        </svg>
-        <span className="flex-1 text-center text-lg text-gray-700">
-          Continue with Google
-        </span>
-      </button>
-    );
+  // our own design always shows; with a client ID, Google's real button sits invisibly on top to catch the click
+  // ponytail: relies on Google's iframe staying clickable at opacity 0; switch to a visible GIS button if Google blocks that
+  const look = (
+    <button
+      type="button"
+      onClick={GOOGLE_CLIENT_ID ? undefined : onMissing}
+      className={socialClass}
+    >
+      <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden>
+        <path
+          fill="#4285F4"
+          d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"
+        />
+        <path
+          fill="#34A853"
+          d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"
+        />
+        <path
+          fill="#FBBC05"
+          d="M5.4 14.4a7.2 7.2 0 0 1 0-4.7V6.6h-4a12 12 0 0 0 0 10.8l4-3z"
+        />
+        <path
+          fill="#EA4335"
+          d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"
+        />
+      </svg>
+      <span className="flex-1 text-center text-lg text-gray-700">
+        Continue with Google
+      </span>
+    </button>
+  );
+  if (!GOOGLE_CLIENT_ID) return look;
   return (
-    <>
+    <div className="relative">
       <Script
         src="https://accounts.google.com/gsi/client"
         onReady={() => setReady(true)}
       />
-      <div ref={ref} className="flex w-full justify-center" />
-    </>
+      {look}
+      <div
+        ref={ref}
+        className="absolute inset-0 flex scale-y-150 items-center justify-center overflow-hidden opacity-0"
+      />
+    </div>
   );
 }
