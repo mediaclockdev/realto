@@ -196,8 +196,10 @@ export default function Login({
                 (window as any).AppleID?.auth.init({
                   clientId: APPLE_CLIENT_ID,
                   scope: "name email",
-                  // must be registered for the Services ID in Apple Developer; popup mode just needs it to match
-                  redirectURI: window.location.origin,
+                  // must exactly match a Return URL registered on the Services ID in Apple Developer
+                  redirectURI:
+                    process.env.NEXT_PUBLIC_APPLE_REDIRECT_URI ||
+                    window.location.origin,
                   usePopup: true,
                 })
               }
