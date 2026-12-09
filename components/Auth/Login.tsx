@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Script from "next/script";
 import Link from "next/link";
 import AuthInput, { authTagline, AuthButton } from "./AuthInput";
-import { login, userLogin } from "@/lib/api/auth";
+import { appleLogin, googleLogin, login, userLogin } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
 import passwordIconView from "@/public/authicons/eyeopen.svg";
 import passwordIconClosed from "@/public/authicons/eyeclosed.svg";
@@ -22,6 +23,35 @@ export default function Login({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
+  function signedIn(json: { data?: unknown }) {
+    const token = (json as any).token || (json.data as any)?.token;
+    if (token) localStorage.setItem("token", token);
+    window.location.href = isAgent ? "/agentpanel" : "/userpanel";
+  }
+
+  async function onGoogle(idToken: string) {
+    setError("");
+    const json = await googleLogin(isAgent, idToken);
+    if (!json.success) return setError(json.message ?? "Google sign-in failed");
+    signedIn(json);
+  }
+
+  async function onApple() {
+    setError("");
+    const AppleID = (window as any).AppleID;
+    if (!AppleID) return setError("Apple sign-in is still loading, try again");
+    try {
+      const r = await AppleID.auth.signIn();
+      const json = await appleLogin(isAgent, r.authorization.id_token);
+      if (!json.success)
+        return setError(json.message ?? "Apple sign-in failed");
+      signedIn(json);
+    } catch (e: any) {
+      // closing the popup isn't an error worth showing
+      if (e?.error !== "popup_closed_by_user") setError("Apple sign-in failed");
+    }
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setPending(true);
@@ -35,12 +65,7 @@ export default function Login({
       if (!json.success)
         return setError(json.message ?? "Invalid email or password");
 
-      const token = (json as any).token || (json.data as any)?.token;
-      if (token) {
-        localStorage.setItem("token", token);
-      }
-
-      window.location.href = isAgent ? "/agentpanel" : "/userpanel";
+      signedIn(json);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -95,7 +120,11 @@ export default function Login({
           Forgot password?
         </Link>
         {error ? <p className="text-sm text-red-600">{error}</p> : null}
-        <AuthButton pending={pending} label="Sign in" pendingLabel="Signing in..." />
+        <AuthButton
+          pending={pending}
+          label="Sign in"
+          pendingLabel="Signing in..."
+        />
       </form>
 
       <p className="mt-4 text-center text-sm text-gray-800">
@@ -126,44 +155,37 @@ export default function Login({
         <hr className="flex-1 border-gray-300" />
       </div>
 
-      {/* ponytail: OAuth not wired — no provider in lib/api/auth yet */}
       <div className="space-y-3">
-        <button type="button" className={socialClass}>
-          <svg viewBox="0 0 48 48" className="h-6 w-6" aria-hidden>
-            <path
-              fill="#4285F4"
-              d="M45 24c0-1.6-.1-2.7-.4-4H24v7.5h12c-.2 2-1.6 5-4.5 7l6.9 5.3C42.5 36.1 45 30.6 45 24z"
+        <GoogleButton onToken={onGoogle} />
+        {APPLE_CLIENT_ID && (
+          <>
+            <Script
+              src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js"
+              onReady={() =>
+                (window as any).AppleID?.auth.init({
+                  clientId: APPLE_CLIENT_ID,
+                  scope: "name email",
+                  // must be registered for the Services ID in Apple Developer; popup mode just needs it to match
+                  redirectURI: window.location.origin,
+                  usePopup: true,
+                })
+              }
             />
-            <path
-              fill="#34A853"
-              d="M24 46c6 0 11-2 14.7-5.4l-6.9-5.4c-1.9 1.3-4.4 2.2-7.8 2.2-6 0-11-4-12.8-9.4l-7.1 5.5C7.8 41 15.3 46 24 46z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M11.2 28c-.5-1.4-.7-2.9-.7-4s.3-2.6.7-4L4 14.5C2.5 17.4 2 20.6 2 24s.5 6.6 2 9.5l7.2-5.5z"
-            />
-            <path
-              fill="#EA4335"
-              d="M24 10.4c3.3 0 5.6 1.4 6.9 2.6l5.9-5.8C33 3.9 28.5 2 24 2 15.3 2 7.8 7 4 14.5l7.2 5.5C13 14.4 18 10.4 24 10.4z"
-            />
-          </svg>
-          <span className="flex-1 text-center text-lg text-gray-700">
-            Continue with Google
-          </span>
-        </button>
-        <button type="button" className={socialClass}>
-          <svg
-            viewBox="0 0 24 24"
-            className="h-6 w-6"
-            fill="currentColor"
-            aria-hidden
-          >
-            <path d="M16.4 12.8c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.7 2.2 1.1 0 1.5-.7 2.8-.7s1.7.7 2.9.7 2-1.1 2.7-2.1c.8-1.2 1.2-2.4 1.2-2.5 0 0-2.2-.9-2.2-3.6zM14.3 5.9c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2z" />
-          </svg>
-          <span className="flex-1 text-center text-lg text-gray-700">
-            Continue with Apple
-          </span>
-        </button>
+            <button type="button" onClick={onApple} className={socialClass}>
+              <svg
+                viewBox="0 0 24 24"
+                className="h-6 w-6"
+                fill="currentColor"
+                aria-hidden
+              >
+                <path d="M16.4 12.8c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-2.9-.8-1.5 0-2.9.9-3.6 2.2-1.6 2.7-.4 6.7 1.1 8.9.7 1.1 1.6 2.3 2.7 2.2 1.1 0 1.5-.7 2.8-.7s1.7.7 2.9.7 2-1.1 2.7-2.1c.8-1.2 1.2-2.4 1.2-2.5 0 0-2.2-.9-2.2-3.6zM14.3 5.9c.6-.7 1-1.7.9-2.7-.9 0-2 .6-2.6 1.3-.6.6-1.1 1.7-.9 2.6 1 .1 2-.5 2.6-1.2z" />
+              </svg>
+              <span className="flex-1 text-center text-lg text-gray-700">
+                Continue with Apple
+              </span>
+            </button>
+          </>
+        )}
       </div>
     </>
   );
@@ -171,3 +193,41 @@ export default function Login({
 
 const socialClass =
   "flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 border-[#C9A227] bg-white px-4 py-3";
+
+// Apple Services ID (Sign in with Apple for web); button hidden until set
+const APPLE_CLIENT_ID = process.env.NEXT_PUBLIC_APPLE_CLIENT_ID;
+
+// Google's own sign-in button (Google Identity Services); it hands back the id_token the API expects
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+function GoogleButton({ onToken }: { onToken: (idToken: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  const cb = useRef(onToken);
+  cb.current = onToken;
+
+  useEffect(() => {
+    const g = (window as any).google?.accounts?.id;
+    if (!ready || !g || !ref.current || !GOOGLE_CLIENT_ID) return;
+    g.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: (r: { credential: string }) => cb.current(r.credential),
+    });
+    g.renderButton(ref.current, {
+      theme: "outline",
+      size: "large",
+      text: "continue_with",
+      width: ref.current.offsetWidth || 320,
+    });
+  }, [ready]);
+
+  if (!GOOGLE_CLIENT_ID) return null;
+  return (
+    <>
+      <Script
+        src="https://accounts.google.com/gsi/client"
+        onReady={() => setReady(true)}
+      />
+      <div ref={ref} className="flex w-full justify-center" />
+    </>
+  );
+}

@@ -60,6 +60,18 @@ export const login = (body: Body) =>
 export const userLogin = (body: Body) =>
   post<{ agent: Agent }>(Endpoints.auth.userLogin, body);
 
+export const googleLogin = (isAgent: boolean, id_token: string) =>
+  post<{ token?: string }>(
+    isAgent ? Endpoints.auth.googleLogin : Endpoints.auth.userGoogleLogin,
+    { id_token },
+  );
+
+export const appleLogin = (isAgent: boolean, identity_token: string) =>
+  post<{ token?: string }>(
+    isAgent ? Endpoints.auth.appleLogin : Endpoints.auth.userAppleLogin,
+    { identity_token },
+  );
+
 export const adminLogin = (body: Body) =>
   post<{ token?: string }>(Endpoints.auth.adminLogin, body);
 

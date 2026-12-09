@@ -2,6 +2,10 @@ export const Endpoints = {
   auth: {
     login: "/api/agents/login",
     userLogin: "/api/users/login",
+    googleLogin: "/api/agents/google",
+    userGoogleLogin: "/api/users/google",
+    appleLogin: "/api/agents/apple",
+    userAppleLogin: "/api/users/apple",
     signup: "/api/agents/signup",
     userSignup: "/api/users/signup",
     userVerifyCode: "/api/users/verify-code",
