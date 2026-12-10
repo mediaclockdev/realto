@@ -118,6 +118,12 @@ export const Endpoints = {
     delete: "/api/commercial-agencies/:id",
     export: "/api/commercial-agencies/export",
   },
+  amenities: {
+    list: "/api/amenities",
+    create: "/api/amenities",
+    update: "/api/amenities/:id",
+    delete: "/api/amenities/:id",
+  },
   propertyTypes: {
     list: "/api/property-types",
     create: "/api/property-types",

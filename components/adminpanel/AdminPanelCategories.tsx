@@ -38,7 +38,8 @@ const readFile = (f: File) =>
 const readFiles = (fs: File[]) => Promise.all(fs.filter((f) => f.size).map(readFile));
 
 // Sections saved in the API: the endpoints, and the form fields for Name followed by each extra column
-const apis: Record<string, { endpoints: Resource; fields: string[]; csv: string }> = {
+// `imageField` = form-data key for uploads (default "image")
+const apis: Record<string, { endpoints: Resource; fields: string[]; csv: string; imageField?: string }> = {
   homepage: { endpoints: Endpoints.categories, fields: ["name", "description"], csv: "categories.csv" },
   language: { endpoints: Endpoints.languages, fields: ["language_name", "country_name"], csv: "languages.csv" },
   // ponytail: body fields assumed (name, image, status); adjust if the backend differs
@@ -49,6 +50,7 @@ const apis: Record<string, { endpoints: Resource; fields: string[]; csv: string 
   commercial: { endpoints: Endpoints.commercialAgencies, fields: ["name", "description"], csv: "commercial-agencies.csv" },
   propertyType: { endpoints: Endpoints.propertyTypes, fields: ["name", "description"], csv: "property-types.csv" },
   propertyCategory: { endpoints: Endpoints.propertyCategories, fields: ["name"], csv: "property-categories.csv" },
+  amenities: { endpoints: Endpoints.amenities, fields: ["name", "description"], csv: "amenities.csv", imageField: "images" },
 };
 
 const fromApi = (c: ApiCategory, id: number, group: string, fields: string[]): Category => ({
@@ -144,15 +146,15 @@ export default function AdminPanelCategories({ group }: { group: string }) {
       [next.name, ...next.extras].forEach((v, i) => api.fields[i] && body.append(api.fields[i], v ?? ""));
       for (const src of next.images.filter((x) => !x.startsWith("data:"))) {
         const blob = await (await fetch(src)).blob();
-        body.append("image", new File([blob], src.split("/").pop()!.split("?")[0], { type: blob.type }));
+        body.append(api.imageField ?? "image", new File([blob], src.split("/").pop()!.split("?")[0], { type: blob.type }));
       }
-      files.forEach((f) => body.append("image", f));
+      files.forEach((f) => body.append(api.imageField ?? "image", f));
       body.append("status", next.active ? "active" : "inactive");
       res = await createItem(api.endpoints, body);
     } else if (files.length) {
       const body = new FormData();
       Object.entries(fields).forEach(([k, v]) => body.append(k, v));
-      files.forEach((f) => body.append("image", f));
+      files.forEach((f) => body.append(api.imageField ?? "image", f));
       res = await updateItem(api.endpoints, c.apiId, body);
     } else {
       res = await updateItem(api.endpoints, c.apiId, fields);
@@ -279,11 +281,11 @@ export default function AdminPanelCategories({ group }: { group: string }) {
             />
             <Search className="size-6 text-[#E1AB18]" />
           </label>
-          {api && group !== "homepage" && (
+          {api && group !== "homepage" && "export" in api.endpoints && (
             <button
               type="button"
               onClick={async () => {
-                const res = await exportItems(api.endpoints, api.csv);
+                const res = await exportItems(api.endpoints as { export: string }, api.csv);
                 if (!res.success) alert(res.message || "Could not export");
               }}
               className={`rounded-xl border-2 border-transparent px-3 py-1.5 font-semibold text-[#E1AB18] ${SOFT_SHADOW}`}

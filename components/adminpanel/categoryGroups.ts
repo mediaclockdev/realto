@@ -11,4 +11,5 @@ export const categoryGroups = [
   { label: "Commercial Properties", slug: "commercial", image: "Logo", extras: ["Description"] },
   { label: "Property Type", slug: "propertyType", image: "Icon", extras: ["Description"] },
   { label: "Category of Property", slug: "propertyCategory", noImage: true, extras: [] },
+  { label: "Amenities and facilities", slug: "amenities", multiImage: true, extras: ["Description"] },
 ] as const;

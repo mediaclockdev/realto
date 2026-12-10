@@ -2,7 +2,9 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { isApiListing } from "@/lib/properties/api";
-import Image from "next/image";
+import { categoryImages, listItems } from "@/lib/api/categories";
+import { Endpoints } from "@/lib/api/Endpoints";
+import Image, { type StaticImageData } from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ListingVariant } from "@/lib/listings/types";
 import locationIcon from "@/public/location.svg";
@@ -197,8 +199,36 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
     },
   ];
 
-  const amenities =
-    listingVariant === "land" ? landFeatures : residentialAmenities;
+  // real listings: the property's own amenities, pictured with the images set in Admin → Amenities and facilities
+  const [amenityImages, setAmenityImages] = useState<Record<string, string[]>>(
+    {},
+  );
+  useEffect(() => {
+    if (!isApiListing(property.id)) return;
+    listItems(Endpoints.amenities).then((r) =>
+      setAmenityImages(
+        Object.fromEntries(
+          (r.data ?? []).map((a) => [a.name, categoryImages(a)]),
+        ),
+      ),
+    );
+  }, [property.id]);
+  const amenities: { name: string; icons: (string | StaticImageData)[] }[] =
+    isApiListing(property.id)
+      ? (property.amenities ?? []).map((name) => ({
+          name,
+          // no image uploaded yet → reuse our built-in icons when the name matches
+          icons: amenityImages[name]?.length
+            ? amenityImages[name]
+            : ([...residentialAmenities, ...landFeatures].find(
+                (b) =>
+                  b.name.toLowerCase().replace(/[^a-z]/g, "") ===
+                  name.toLowerCase().replace(/[^a-z]/g, ""),
+              )?.icons ?? []),
+        }))
+      : listingVariant === "land"
+        ? landFeatures
+        : residentialAmenities;
 
   const checkScroll = () => {
     const el = scrollRef.current;
@@ -437,20 +467,22 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
 
                   {/* Stars */}
 
-{!isReal && (<>
-                  {/* Social Icons */}
-                  <div className="my-2">
-                    <SocialIcons />
-                  </div>
-                  <div className="">
-                    {" "}
-                    <Image
-                      src={star}
-                      alt="star icons"
-                      className="size-1/2 lg:size-auto"
-                    />{" "}
-                  </div>
-</>)}
+                  {!isReal && (
+                    <>
+                      {/* Social Icons */}
+                      <div className="my-2">
+                        <SocialIcons />
+                      </div>
+                      <div className="">
+                        {" "}
+                        <Image
+                          src={star}
+                          alt="star icons"
+                          className="size-1/2 lg:size-auto"
+                        />{" "}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -491,167 +523,172 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
             Property description
           </h2>
           <p className="text-gray-600 leading-relaxed font-TimesNewRoman text-lg">
-{isReal ? property.description || "No description provided." : (<>
-            This architecturally designed development offers an sophisticated
-            retreat, just 5km from the Sydney CBD. Bathed in natural light, the
-            spacious open-plan living and dining areas flow effortlessly onto a
-            private balcony with city views. Featuring a gourmet Caesarstone
-            kitchen with Smeg appliances, and a luxurious master suite, this
-            property is the epitome of comfort and style.
-</>)}
+            {isReal ? (
+              property.description || "No description provided."
+            ) : (
+              <>
+                This architecturally designed development offers an
+                sophisticated retreat, just 5km from the Sydney CBD. Bathed in
+                natural light, the spacious open-plan living and dining areas
+                flow effortlessly onto a private balcony with city views.
+                Featuring a gourmet Caesarstone kitchen with Smeg appliances,
+                and a luxurious master suite, this property is the epitome of
+                comfort and style.
+              </>
+            )}
           </p>
         </div>
 
-        {isReal && !!property.amenities?.length && (
-          <div className="bg-white px-6 py-5 rounded-2xl shadow-sm border border-gray-100">
-            <h2 className="text-xl font-bold mb-4 font-amasis text-[#111827]">Amenities & Facilities</h2>
-            <ul className="flex flex-wrap gap-2">
-              {property.amenities.map((name) => (
-                <li key={name} className="rounded-full bg-[#F0F0F0] px-4 py-2 font-semibold text-[#343434]">
-                  {name}
-                </li>
+        {/* Amenities & Facilities */}
+        {amenities.length > 0 && (
+          <div
+            className="bg-white px-6 py-5 rounded-2xl shadow-sm border border-gray-100 relative group overflow-hidden"
+            onMouseEnter={() => setIsHovered(true)}
+            onMouseLeave={() => setIsHovered(false)}
+          >
+            <h2 className="text-xl font-bold  mb-4 font-amasis  bg-[#F0F0F0] text-[#111827] px-8 py-2 rounded-3xl inline-block  [text-shadow:_0px_0px_4px_rgb(255_255_255_/_100%)] shadow-[4px_4px_10px_rgba(0,0,0,0.15)">
+              Amenities & Facilities
+            </h2>
+
+            {/* LEFT BUTTON */}
+            {isHovered && showLeft && (
+              <button
+                onClick={() => scroll("left")}
+                className="absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white text-black shadow-md rounded-full p-2 mt-2"
+              >
+                ←
+              </button>
+            )}
+
+            {/* RIGHT BUTTON */}
+            {isHovered && showRight && (
+              <button
+                onClick={() => scroll("right")}
+                className="absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white text-black shadow-md rounded-full p-2 mt-2"
+              >
+                →
+              </button>
+            )}
+
+            {/* SCROLL CONTAINER */}
+            <div
+              ref={scrollRef}
+              onScroll={checkScroll}
+              className="flex gap-2 overflow-x-auto overflow-y-hidden scrollbar-hide items-center"
+            >
+              {amenities.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="relative rounded-xl shrink-0 overflow-hidden flex flex-col items-center justify-center text-center transition-transform hover:scale-105 cursor-default w-32 h-32"
+                >
+                  {item.icons.length > 0 ? (
+                    <Image
+                      src={item.icons[tick % item.icons.length]}
+                      alt={item.name}
+                      fill
+                      className="object-cover"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="absolute inset-0 bg-[#F0F0F0]" />
+                  )}
+
+                  <div className="absolute bottom-0 left-0 right-0 h-[18%] bg-white/50 flex items-center justify-center">
+                    <p className="text-[#343434] font-semibold text-[15px]">
+                      {item.name}
+                    </p>
+                  </div>
+                </div>
               ))}
-            </ul>
+            </div>
           </div>
         )}
 
-        {!isReal && (<>
-        {/* Amenities & Facilities */}
-        <div
-          className="bg-white px-6 py-5 rounded-2xl shadow-sm border border-gray-100 relative group overflow-hidden"
-          onMouseEnter={() => setIsHovered(true)}
-          onMouseLeave={() => setIsHovered(false)}
-        >
-          <h2 className="text-xl font-bold  mb-4 font-amasis  bg-[#F0F0F0] text-[#111827] px-8 py-2 rounded-3xl inline-block  [text-shadow:_0px_0px_4px_rgb(255_255_255_/_100%)] shadow-[4px_4px_10px_rgba(0,0,0,0.15)">
-            Amenities & Facilities
-          </h2>
-
-          {/* LEFT BUTTON */}
-          {isHovered && showLeft && (
-            <button
-              onClick={() => scroll("left")}
-              className="absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white text-black shadow-md rounded-full p-2 mt-2"
-            >
-              ←
-            </button>
-          )}
-
-          {/* RIGHT BUTTON */}
-          {isHovered && showRight && (
-            <button
-              onClick={() => scroll("right")}
-              className="absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white text-black shadow-md rounded-full p-2 mt-2"
-            >
-              →
-            </button>
-          )}
-
-          {/* SCROLL CONTAINER */}
-          <div
-            ref={scrollRef}
-            onScroll={checkScroll}
-            className="flex gap-2 overflow-x-auto overflow-y-hidden scrollbar-hide items-center"
-          >
-            {amenities.map((item, idx) => (
-              <div
-                key={idx}
-                className="relative rounded-xl shrink-0 overflow-hidden flex flex-col items-center justify-center text-center transition-transform hover:scale-105 cursor-default w-32 h-32"
-              >
-                <Image
-                  src={item.icons[tick % item.icons.length]}
-                  alt="amenity"
-                  fill
-                  className="object-cover"
-                  unoptimized
-                />
-
-                <div className="absolute bottom-0 left-0 right-0 h-[18%] bg-white/50 flex items-center justify-center">
-                  <p className="text-[#343434] font-semibold text-[15px]">
-                    {item.name}
-                  </p>
+        {!isReal && (
+          <>
+            {/* Maps */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div className="w-full h-[300px] bg-gray-200 rounded-xl overflow-hidden relative mb-4">
+                  <iframe
+                    title="Map view"
+                    width="100%"
+                    height="100%"
+                    loading="lazy"
+                    src="https://www.openstreetmap.org/export/embed.html?bbox=151.0%2C-34.0%2C151.2%2C-33.8&layer=mapnik&marker=-33.9%2C151.1"
+                    className="border-0 w-full h-full pointer-events-none"
+                  />
+                </div>
+                <div className="flex gap-2 items-center justify-center">
+                  <Image src={mapview} alt="map icon" />
+                  <h3 className="text-center font-bold text-lg text-[#F77F00]">
+                    Map view of property
+                  </h3>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100">
+                <div className="w-full h-75 bg-gray-200 rounded-xl overflow-hidden relative mb-4">
+                  {/* Fake satellite view using a different openstreetmap tile layer or just placeholder */}
+                  <iframe
+                    title="Satellite view"
+                    width="100%"
+                    height="100%"
+                    loading="lazy"
+                    src="https://www.openstreetmap.org/export/embed.html?bbox=151.0%2C-34.0%2C151.2%2C-33.8&layer=hot&marker=-33.9%2C151.1"
+                    className="border-0 w-full h-full pointer-events-none"
+                  />
+                </div>
+                <div className="flex gap-2 items-center justify-center">
+                  <Image
+                    src={satallite}
+                    alt="satallite icon"
+                    className="size-14"
+                  />
+                  <h3 className="text-center font-bold text-lg text-[#F77F00]">
+                    Satellite view of property
+                  </h3>
+                </div>
+              </div>
+            </div>
 
-        {/* Maps */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100">
-            <div className="w-full h-[300px] bg-gray-200 rounded-xl overflow-hidden relative mb-4">
-              <iframe
-                title="Map view"
-                width="100%"
-                height="100%"
-                loading="lazy"
-                src="https://www.openstreetmap.org/export/embed.html?bbox=151.0%2C-34.0%2C151.2%2C-33.8&layer=mapnik&marker=-33.9%2C151.1"
-                className="border-0 w-full h-full pointer-events-none"
-              />
+            {/* Property History */}
+            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100">
+              <h2 className="text-xl font-bold  mb-4 font-amasis  bg-[#F0F0F0] text-[#111827] px-8 py-2 rounded-3xl inline-block  [text-shadow:_0px_0px_4px_rgb(255_255_255_/_100%)] shadow-[4px_4px_10px_rgba(0,0,0,0.15)]">
+                Property History
+              </h2>
+              <div className="text-gray-600 leading-relaxed font-TimesNewRoman text-lg">
+                <p>
+                  This provides a typical localized sales and construction
+                  history for an apartment complex in this area.
+                </p>
+                <p>
+                  Mar 2026: Property listed on REALTO by Peter Nikolatos (LJ
+                  Hooker).
+                </p>
+                <p>
+                  Nov 2025: Construction completion certificate issued for
+                  &apos;A&apos; Block development.
+                </p>
+                <p>
+                  Jun 2024: Construction commenced for the &apos;A&apos; Block
+                  modern complex.
+                </p>
+                <p>
+                  Jan 2024: DA Approval granted by City of Sydney Council for
+                  development (DA/2023/1234).
+                </p>
+                <p>
+                  Oct 2023: Site acquisition and DA submission for a new
+                  residential development.
+                </p>
+                <p>
+                  Sep 2023: Vacant site listed for sale by Expressions of
+                  Interest.
+                </p>
+              </div>
             </div>
-            <div className="flex gap-2 items-center justify-center">
-              <Image src={mapview} alt="map icon" />
-              <h3 className="text-center font-bold text-lg text-[#F77F00]">
-                Map view of property
-              </h3>
-            </div>
-          </div>
-          <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-100">
-            <div className="w-full h-75 bg-gray-200 rounded-xl overflow-hidden relative mb-4">
-              {/* Fake satellite view using a different openstreetmap tile layer or just placeholder */}
-              <iframe
-                title="Satellite view"
-                width="100%"
-                height="100%"
-                loading="lazy"
-                src="https://www.openstreetmap.org/export/embed.html?bbox=151.0%2C-34.0%2C151.2%2C-33.8&layer=hot&marker=-33.9%2C151.1"
-                className="border-0 w-full h-full pointer-events-none"
-              />
-            </div>
-            <div className="flex gap-2 items-center justify-center">
-              <Image src={satallite} alt="satallite icon" className="size-14" />
-              <h3 className="text-center font-bold text-lg text-[#F77F00]">
-                Satellite view of property
-              </h3>
-            </div>
-          </div>
-        </div>
-
-        {/* Property History */}
-        <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-gray-100">
-          <h2 className="text-xl font-bold  mb-4 font-amasis  bg-[#F0F0F0] text-[#111827] px-8 py-2 rounded-3xl inline-block  [text-shadow:_0px_0px_4px_rgb(255_255_255_/_100%)] shadow-[4px_4px_10px_rgba(0,0,0,0.15)]">
-            Property History
-          </h2>
-          <div className="text-gray-600 leading-relaxed font-TimesNewRoman text-lg">
-            <p>
-              This provides a typical localized sales and construction history
-              for an apartment complex in this area.
-            </p>
-            <p>
-              Mar 2026: Property listed on REALTO by Peter Nikolatos (LJ
-              Hooker).
-            </p>
-            <p>
-              Nov 2025: Construction completion certificate issued for
-              &apos;A&apos; Block development.
-            </p>
-            <p>
-              Jun 2024: Construction commenced for the &apos;A&apos; Block
-              modern complex.
-            </p>
-            <p>
-              Jan 2024: DA Approval granted by City of Sydney Council for
-              development (DA/2023/1234).
-            </p>
-            <p>
-              Oct 2023: Site acquisition and DA submission for a new residential
-              development.
-            </p>
-            <p>
-              Sep 2023: Vacant site listed for sale by Expressions of Interest.
-            </p>
-          </div>
-        </div>
-        </>)}
+          </>
+        )}
       </div>
     </div>
   );

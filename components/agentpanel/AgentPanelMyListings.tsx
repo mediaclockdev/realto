@@ -107,15 +107,18 @@ function Field({
 const inputClass =
   "w-full bg-transparent text-base font-medium text-gray-900 outline-none placeholder:text-gray-900";
 
-// ponytail: ids hardcoded; fetch /api/amenities once the endpoint exists.
-const amenities = [
-  { id: 1, label: "Pool" },
-  { id: 2, label: "Gym" },
-  { id: 3, label: "Parking" },
-  { id: 4, label: "Security" },
-  { id: 5, label: "Garden" },
-  { id: 6, label: "Lift" },
-];
+// a saved listing may hold the type/category as an id, a name, or {id, name}; find its id in the list
+function savedId(
+  list: { id: number | string; name: string }[],
+  saved: unknown,
+): string {
+  const v = (saved as { id?: unknown; name?: unknown } | null) ?? null;
+  const key = String(
+    typeof v === "object" && v ? (v.id ?? v.name) : (saved ?? ""),
+  );
+  const hit = list.find((o) => String(o.id) === key || o.name === key);
+  return hit ? String(hit.id) : "";
+}
 
 /** One form for both create and edit — `property` present means edit. */
 function AddListingForm({
@@ -127,16 +130,29 @@ function AddListingForm({
 }) {
   const [tab, setTab] = useState(property?.purpose ?? "Buy");
   const [saving, setSaving] = useState(false);
-  const [propertyTypes, setPropertyTypes] = useState<string[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
+  type Option = { id: number | string; name: string };
+  const [propertyTypes, setPropertyTypes] = useState<Option[]>([]);
+  const [categories, setCategories] = useState<Option[]>([]);
+  // amenities managed in Admin → Manage Category → Amenities and facilities
+  const [amenities, setAmenities] = useState<
+    { id: number | string; label: string }[]
+  >([]);
   useEffect(() => {
-    const activeNames = (r: Awaited<ReturnType<typeof listItems>>) =>
-      (r.data ?? []).filter((t) => t.status !== "inactive").map((t) => t.name);
-    listItems(Endpoints.propertyTypes).then((r) =>
-      setPropertyTypes(activeNames(r)),
+    listItems(Endpoints.amenities).then((r) =>
+      setAmenities(
+        (r.data ?? [])
+          .filter((a) => a.status !== "inactive")
+          .map((a) => ({ id: a.id, label: a.name })),
+      ),
     );
+    // the API takes type/category as ids, so keep id + name
+    const active = (r: Awaited<ReturnType<typeof listItems>>) =>
+      (r.data ?? [])
+        .filter((t) => t.status !== "inactive")
+        .map((t) => ({ id: t.id, name: t.name }));
+    listItems(Endpoints.propertyTypes).then((r) => setPropertyTypes(active(r)));
     listItems(Endpoints.propertyCategories).then((r) =>
-      setCategories(activeNames(r)),
+      setCategories(active(r)),
     );
   }, []);
   const [error, setError] = useState("");
@@ -243,15 +259,14 @@ function AddListingForm({
               key={propertyTypes.length}
               name="type"
               className={inputClass}
-              defaultValue={property?.type ?? ""}
+              defaultValue={savedId(propertyTypes, property?.type)}
             >
               <option value="">Select Property Type</option>
-              {/* keep an old listing's type selectable even if it's no longer in the list */}
-              {[...new Set([...propertyTypes, property?.type ?? ""])]
-                .filter(Boolean)
-                .map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
+              {propertyTypes.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Category of Property">
@@ -259,14 +274,14 @@ function AddListingForm({
               key={categories.length}
               name="category"
               className={inputClass}
-              defaultValue={property?.category ?? ""}
+              defaultValue={savedId(categories, property?.category)}
             >
               <option value="">Select Category</option>
-              {[...new Set([...categories, property?.category ?? ""])]
-                .filter(Boolean)
-                .map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Property Title">
@@ -420,7 +435,7 @@ function AddListingForm({
               className={inputClass}
             />
           </Field>
-          <fieldset className="md:col-span-2">
+          <fieldset className={amenities.length ? "md:col-span-2" : "hidden"}>
             <legend className="mb-2 text-sm font-bold text-gray-500">
               Amenities &amp; Facilities
             </legend>
@@ -432,7 +447,7 @@ function AddListingForm({
                     name="amenity_ids"
                     value={a.id}
                     defaultChecked={property?.amenities?.some(
-                      (x) => x.id === a.id,
+                      (x) => String(x.id) === String(a.id),
                     )}
                     className="peer sr-only"
                   />

@@ -28,7 +28,7 @@ const fail = (error: unknown) => ({
 });
 
 // Admin-managed lists share one CRUD shape: categories, languages, …
-export type Resource = (typeof Endpoints)["categories" | "languages" | "agency" | "brokerages" | "hotels" | "studentPartners" | "commercialAgencies" | "propertyTypes" | "propertyCategories"];
+export type Resource = (typeof Endpoints)["categories" | "languages" | "agency" | "brokerages" | "hotels" | "studentPartners" | "commercialAgencies" | "propertyTypes" | "propertyCategories" | "amenities"];
 const withId = (path: string, id: number | string) => path.replace(":id", String(id));
 const multipart = { headers: { "Content-Type": "multipart/form-data" } };
 
@@ -41,7 +41,7 @@ async function call<T>(fn: () => Promise<{ data: ApiResult<T> }>): Promise<ApiRe
 }
 
 // Each item is the raw API record; callers pick the fields they need
-export async function listItems(r: Resource, search = ""): Promise<ApiResult<ApiCategory[]>> {
+export async function listItems(r: Pick<Resource, "list">, search = ""): Promise<ApiResult<ApiCategory[]>> {
   try {
     const body = (await axiosClient.get(r.list, { params: search ? { search } : {} })).data;
     const d = body?.data ?? body;

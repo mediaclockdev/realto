@@ -1,35 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import bedroom from "../../public/bedroom.jpg";
 import bath from "../../public/bath.png";
 import car from "../../public/car.jpg";
 import increment from "../../public/increment.svg";
 import decrement from "../../public/decrement.svg";
+import { listItems } from "@/lib/api/categories";
+import { Endpoints } from "@/lib/api/Endpoints";
 
-const propertyTypes = [
-  "All types",
-  "Townhouse",
-  "Unit",
-  "House",
-  "Villa",
-  "Granny flat",
-];
 
-const moreFeatures = [
-  "Balcony",
-  "Pool",
-  "Dishwasher",
-  "Ensuite",
-  "Wardrobes",
-  "Dryer",
-  "Garage",
-  "Internet",
-  "Heater",
-  "Shed",
-  "Air conditioner",
-];
 
 const MAX_PRICE = 1000000;
 
@@ -43,6 +24,27 @@ const PropertyFilterModal: React.FC<PropertyFilterModalProps> = ({
   onClose,
 }) => {
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+  // active property types from the API, after our own "All types" option
+  const [propertyTypes, setPropertyTypes] = useState<string[]>(["All types"]);
+  // "More features" are the amenities managed in the admin panel
+  const [moreFeatures, setMoreFeatures] = useState<string[]>([]);
+  useEffect(() => {
+    listItems(Endpoints.amenities).then((r) =>
+      setMoreFeatures(
+        (r.data ?? [])
+          .filter((t) => t.status !== "inactive")
+          .map((t) => t.name),
+      ),
+    );
+    listItems(Endpoints.propertyTypes).then((r) =>
+      setPropertyTypes([
+        "All types",
+        ...(r.data ?? [])
+          .filter((t) => t.status !== "inactive")
+          .map((t) => t.name),
+      ]),
+    );
+  }, []);
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const [bedrooms, setBedrooms] = useState(0);
   const [bathrooms, setBathrooms] = useState(0);
@@ -308,8 +310,8 @@ const PropertyFilterModal: React.FC<PropertyFilterModalProps> = ({
             </div>
           </section>
 
-          {/* More Features */}
-          <section className="py-4">
+          {/* More Features (hidden until the API has amenities) */}
+          <section className={moreFeatures.length ? "py-4" : "hidden"}>
             <h2 className="text-sm font-bold text-[#343434] mb-3">
               More features
             </h2>
