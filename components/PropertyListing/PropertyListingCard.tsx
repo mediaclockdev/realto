@@ -327,7 +327,7 @@ const PropertyListingCard: React.FC<PropertyListingCardProps> = ({
                     onMouseEnter={() => setIsActionAreaHovered(true)}
                     onMouseLeave={() => setIsActionAreaHovered(false)}
                   >
-                    <div className="flex items-center gap-2 ">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       <Image
                         src={email}
                         alt="email icon"
@@ -335,7 +335,10 @@ const PropertyListingCard: React.FC<PropertyListingCardProps> = ({
                         height={36}
                         className="w-6 h-9 shrink-0"
                       />
-                      <p className=" text-base font-semibold leading-none text-[#343434] font-amasis">
+                      <p
+                        title={property.agentEmail}
+                        className="max-w-[200px] truncate text-base font-semibold leading-none text-[#343434] font-amasis"
+                      >
                         {property.agentEmail}
                       </p>
                     </div>

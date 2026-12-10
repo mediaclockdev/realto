@@ -14,6 +14,7 @@ import {
   type Property,
 } from "@/lib/api/properties";
 import toast from "react-hot-toast";
+import { priceLabel } from "@/lib/properties/api";
 
 const SOFT_SHADOW = "shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF]";
 
@@ -37,7 +38,7 @@ function toSavedPropertyCard(property: Property, index: number): BuyPropertyCard
     size: property.area_sqft || base.size,
     date: property.inspection_date || base.date,
     time: property.inspection_time || base.time,
-    priceRange: property.price_range || base.priceRange,
+    priceRange: priceLabel(property) || base.priceRange,
     propertyType: property.type || property.category || base.propertyType,
     agentName: property.agent?.name || base.agentName,
     agentPhone: property.agent?.phone || base.agentPhone,

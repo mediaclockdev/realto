@@ -36,6 +36,7 @@ import mylistingsicon from "@/public/agentpanelicons/sidebarmylistingicon.svg";
 import soldicon from "@/public/agentpanelicons/mylistingsoldicon.svg";
 import totalleadsicon from "@/public/agentpanelicons/dashboardtotalleadicon.svg";
 import activelistingicon from "@/public/agentpanelicons/profileactivelistingicon.svg";
+import { priceLabel } from "@/lib/properties/api";
 
 const TILE =
   "bg-[linear-gradient(135deg,#D8EFFD_0%,#E9EDFE_100%)] shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF,inset_0_4px_4px_0_rgba(43,108,176,0.2)]";
@@ -76,7 +77,7 @@ const toListing = (p: Property): ListingProperty =>
     size: p.area_sqft ?? "",
     date: p.inspection_date ?? "",
     time: p.inspection_time ?? "",
-    priceRange: p.price_range ?? "",
+    priceRange: priceLabel(p),
     propertyType: p.type ?? "",
     iconLabels: [p.bedrooms, p.bathrooms, p.car_spaces].map((n) =>
       String(n ?? 0),
@@ -105,7 +106,7 @@ function Field({
 }
 
 const inputClass =
-  "w-full bg-transparent text-base font-medium text-gray-900 outline-none placeholder:text-gray-900";
+  "w-full bg-transparent text-base font-medium text-gray-900 outline-none placeholder:text-gray-400";
 
 // a saved listing may hold the type/category as an id, a name, or {id, name}; find its id in the list
 function savedId(
@@ -128,7 +129,9 @@ function AddListingForm({
   property?: Property;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState(property?.purpose ?? "Buy");
+  const [tab, setTab] = useState(
+    property?.purpose?.toLowerCase() === "rent" ? "Rent" : "Buy",
+  );
   const [saving, setSaving] = useState(false);
   type Option = { id: number | string; name: string };
   const [propertyTypes, setPropertyTypes] = useState<Option[]>([]);
@@ -292,14 +295,39 @@ function AddListingForm({
               placeholder="Enter Property Title"
             />
           </Field>
-          <Field label="Price Range">
-            <input
-              name="price_range"
-              defaultValue={property?.price_range}
-              className={inputClass}
-              placeholder="Enter Price Range"
-            />
-          </Field>
+          {tab === "Rent" ? (
+            <div className="grid grid-cols-2 gap-4">
+              <Field label="Price">
+                <input
+                  name="price_range"
+                  type="number"
+                  min={0}
+                  defaultValue={property?.price_range}
+                  className={inputClass}
+                  placeholder="Enter Price"
+                />
+              </Field>
+              <Field label="Price Per">
+                <select
+                  name="duration"
+                  defaultValue={property?.duration ?? "weekly"}
+                  className={inputClass}
+                >
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </Field>
+            </div>
+          ) : (
+            <Field label="Price Range">
+              <input
+                name="price_range"
+                defaultValue={property?.price_range}
+                className={inputClass}
+                placeholder="Enter Price Range"
+              />
+            </Field>
+          )}
         </div>
 
         <Field label="Property Description">

@@ -17,6 +17,14 @@ export const formatTime = (time?: string | null) => {
   return m ? `${+m[1] % 12 || 12}:${m[2]} ${+m[1] < 12 ? "AM" : "PM"}` : "—";
 };
 
+// rent: "450" + "weekly" → "$450 / week"; others unchanged
+export const priceLabel = (p: Property) => {
+  const per = { weekly: "week", monthly: "month" }[p.duration?.toLowerCase() ?? ""];
+  if (!p.price_range || !per) return p.price_range ?? "";
+  const price = /^\d/.test(p.price_range) ? `$${p.price_range}` : p.price_range;
+  return `${price} / ${per}`;
+};
+
 export const variantOf = (p: Property): ListingVariant => {
   const purpose = p.purpose?.toLowerCase();
   return purpose === "rent" || purpose === "land" ? purpose : "buy";
@@ -35,7 +43,7 @@ export function toListing(p: Property): ListingProperty {
     size: p.area_sqft ? `${p.area_sqft} sqft` : "—",
     date: p.inspection_date?.slice(0, 10).split("-").reverse().join("-") || "—",
     time: formatTime(p.inspection_time),
-    priceRange: p.price_range || "Contact agent",
+    priceRange: priceLabel(p) || "Contact agent",
     propertyType: p.type ?? "",
     agentName: p.agent?.name ?? "Agent",
     agentCompany: LOGO,

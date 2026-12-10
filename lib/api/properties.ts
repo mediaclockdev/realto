@@ -18,6 +18,7 @@ export type Property = {
   inspection_date?: string;
   inspection_time?: string;
   price_range?: string;
+  duration?: string; // rent only: "weekly" | "monthly"
   description?: string;
   views?: number;
   is_auction?: boolean;
