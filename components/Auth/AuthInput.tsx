@@ -16,13 +16,13 @@ export const passwordHint = (
   <p className="!mt-1 text-xs leading-tight text-[#8a8a8a]">{passwordRule.title}</p>
 );
 
-// AU number after +61: 9 digits (412345678) or 10 with the leading 0 (0412345678). Used by signup and both profiles.
+// phone number: 9 or 10 digits, leading 0 optional (412345678, 0412345678, 9876543210). Used by signup and both profiles.
 export const phoneRule = {
   type: "tel",
   inputMode: "numeric" as const,
-  pattern: "0?[2-478][0-9]{8}",
+  pattern: "[0-9]{9,10}",
   maxLength: 10,
-  title: "Enter a valid Australian number, e.g. 0412345678",
+  title: "Enter a 9 or 10 digit phone number",
 };
 // for plain <input>s: drop anything that isn't a digit as it's typed or pasted
 export const digitsOnly = (e: React.FormEvent<HTMLInputElement>) => {

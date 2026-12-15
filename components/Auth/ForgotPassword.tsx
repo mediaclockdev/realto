@@ -21,7 +21,7 @@ const flows = {
     send: (email: string) => adminForgotPassword({ email }),
     verify: (email: string, otp: string) => adminVerifyOtp({ email, otp }),
     reset: (email: string, otp: string, _t: string, password: string, confirm_password: string) =>
-      adminResetPassword({ email, otp, password, confirm_password }),
+      adminResetPassword({ email, otp, token: otp, password, confirm_password }),
     resend: (email: string) => adminResendOtp(email),
     login: "/adminpanel/login",
     heading: "Reset admin password",
@@ -57,15 +57,18 @@ const tokenOf = (json: ApiResult<unknown>) => {
 export default function ForgotPassword({
   role,
   popup,
+  link,
 }: {
   role: keyof typeof flows;
   popup?: boolean;
+  // opened from the email link: with a token skip to the new password, with just the email skip to the code step
+  link?: { token?: string; email?: string };
 }) {
   const flow = flows[role];
-  const [token, setToken] = useState("");
-  const [step, setStep] = useState<Step>("email");
-  const [email, setEmail] = useState("");
-  const [otp, setOtp] = useState("");
+  const [token, setToken] = useState(link?.token ?? "");
+  const [step, setStep] = useState<Step>(link?.token ? "reset" : link?.email ? "otp" : "email");
+  const [email, setEmail] = useState(link?.email ?? "");
+  const [otp, setOtp] = useState(link?.token ?? "");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
