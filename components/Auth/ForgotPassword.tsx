@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
-import AuthInput, { AuthButton } from "@/components/Auth/AuthInput";
+import AuthInput, { AuthButton, passwordRule, passwordHint } from "@/components/Auth/AuthInput";
 import { adminForgotPassword, adminResendOtp, adminResetPassword, adminVerifyOtp, agentForgotPassword, agentVerifyResetOtp, agentResetPassword, userForgotPassword, userVerifyResetOtp, userResetPassword } from "@/lib/api/auth";
 import type { ApiResult } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
@@ -125,11 +125,12 @@ export default function ForgotPassword({
             )}
             {step === "reset" && (
               <>
-                <AuthInput icon={passwordIconView} iconClosed={passwordIconClosed} name="password" type="password" placeholder="New password" required />
+                <AuthInput icon={passwordIconView} iconClosed={passwordIconClosed} name="password" type="password" placeholder="New password" {...passwordRule} required />
+                {passwordHint}
                 <AuthInput icon={passwordIconView} iconClosed={passwordIconClosed} name="confirm_password" type="password" placeholder="Confirm new password" required />
               </>
             )}
-            {error ? <p className="text-sm text-red-600">{error}</p> : null}
+            {error ? <p className="!mt-1 text-xs leading-tight text-red-600">{error}</p> : null}
             <AuthButton
               pending={pending}
               label={{ email: "Send code", otp: "Verify", reset: "Change password" }[step]}

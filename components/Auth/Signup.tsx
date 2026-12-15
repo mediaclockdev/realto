@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { Clock } from "lucide-react";
-import AuthInput, { authTagline, AuthButton } from "./AuthInput";
+import AuthInput, { authTagline, AuthButton, passwordRule, passwordHint, phoneRule } from "./AuthInput";
 import VerifyOtp from "./VerifyOtp";
 import { signup, userSignup } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
@@ -122,6 +122,9 @@ export default function Signup({
           icon={nameIcon}
           name="name"
           placeholder="Full Name"
+          block={/[^\p{L}\s'.-]/gu}
+          pattern="\s*\p{L}[\p{L}\s'.\-]*"
+          title="Name must start with a letter and contain only letters, spaces, ' . -"
           required
         />
         <AuthInput
@@ -136,8 +139,9 @@ export default function Signup({
         <AuthInput
           icon={phoneIcon}
           name="phone"
-          type="tel"
           placeholder="Phone Number"
+          {...phoneRule}
+          block={/\D/g}
           required
         />
         {isAgent ? (
@@ -162,8 +166,10 @@ export default function Signup({
           name="password"
           type="password"
           placeholder="Password"
+          {...passwordRule}
           required
         />
+        {passwordHint}
         <AuthInput
           icon={passwordIconView}
           iconClosed={passwordIconClosed}
@@ -172,7 +178,7 @@ export default function Signup({
           placeholder="Confirm Password"
           required
         />
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p className="!mt-1 text-xs leading-tight text-red-600">{error}</p> : null}
         <Image
           src={mobileIcon}
           alt=""

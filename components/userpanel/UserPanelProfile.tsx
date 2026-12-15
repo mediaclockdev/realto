@@ -1,5 +1,6 @@
 "use client";
 
+import { phoneRule, digitsOnly } from "@/components/Auth/AuthInput";
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
@@ -30,6 +31,12 @@ const fieldNames: Record<string, string> = {
   "Email Address": "email",
   "Phone Number": "phone",
   Address: "address",
+};
+
+// same checks as signup / agent profile
+const fieldRules: Record<string, React.InputHTMLAttributes<HTMLInputElement>> = {
+  "Email Address": { type: "email", required: true },
+  "Phone Number": { ...phoneRule, onInput: digitsOnly },
 };
 
 const personalFields = [
@@ -113,6 +120,7 @@ function FieldBox({
           type="text"
           name={fieldNames[label]}
           defaultValue={value}
+          {...fieldRules[label]}
           className="mt-0.5 w-full text-lg text-gray-900 outline-none"
         />
       </span>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import toast from "react-hot-toast";
 import { AuthButton } from "./AuthInput";
-import { verifyOtp, userVerifyCode, resendOtp, userResendCode } from "@/lib/api/auth";
+import { verifyOtp, userVerifyCode, resendOtp, userResendCode, awaitingApproval } from "@/lib/api/auth";
 import type { ApiResult, Agent } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
 import phoneIcon from "@/public/authicons/phone.svg";
@@ -88,8 +88,7 @@ export default function VerifyOtp({
     setError("");
     try {
       const json = await (isAgent ? verifyOtp({ email, code: otp }) : userVerifyCode({ email, code: otp }));
-      // ponytail: assumes the API answers 403 for a correct code on a not-yet-approved agent
-      if (!json.success && !(isAgent && json.status === 403))
+      if (!json.success && !(isAgent && awaitingApproval(json)))
         return setError(json.message ?? "Invalid code");
       onVerified(json);
     } catch {
@@ -147,7 +146,7 @@ export default function VerifyOtp({
         </p>
 
         <div className="mt-4 flex items-center justify-center gap-3 divide-x divide-gray-300">
-          <div className="flex items-center gap-2 pr-3">
+          <div className="flex min-w-0 items-center gap-2 pr-3">
             <Image
               src={phoneIcon}
               alt=""
@@ -162,14 +161,14 @@ export default function VerifyOtp({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 pl-3">
+          <div className="flex min-w-0 items-center gap-2 pl-3">
             <Image
               src={emailIcon}
               alt=""
               className="h-11 w-auto object-contain"
             />
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#1f2a28]">
+              <p className="whitespace-nowrap text-sm font-medium text-[#1f2a28]">
                 Email Address
               </p>
               <p className="truncate text-xs text-gray-600">{email}</p>
@@ -197,7 +196,7 @@ export default function VerifyOtp({
         </div>
 
         {error ? (
-          <p className="mt-3 text-center text-sm text-red-600">{error}</p>
+          <p className="mt-1 text-center text-xs leading-tight text-red-600">{error}</p>
         ) : null}
 
         <p className="mt-4 text-center text-sm text-gray-800">

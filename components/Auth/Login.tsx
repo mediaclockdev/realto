@@ -6,7 +6,7 @@ import Script from "next/script";
 import Link from "next/link";
 import AuthInput, { authTagline, AuthButton } from "./AuthInput";
 import { AwaitingApproval } from "./Signup";
-import { appleLogin, googleLogin, login, userLogin } from "@/lib/api/auth";
+import { appleLogin, awaitingApproval, googleLogin, login, userLogin } from "@/lib/api/auth";
 import emailIcon from "@/public/authicons/emailicon.svg";
 import passwordIconView from "@/public/authicons/eyeopen.svg";
 import passwordIconClosed from "@/public/authicons/eyeclosed.svg";
@@ -26,7 +26,6 @@ export default function Login({
   const [awaiting, setAwaiting] = useState(false);
 
   // every login path ends here: unapproved agent -> approval screen, failure -> message, else sign in
-  // ponytail: "unapproved" = 403 or is_approved false in the reply, same assumption as VerifyOtp
   function finish(
     json: {
       success: boolean;
@@ -36,12 +35,7 @@ export default function Login({
     },
     fallback: string,
   ) {
-    const agent = (json.data as any)?.agent ?? (json as any).agent;
-    const approved = agent?.is_approved;
-    if (
-      isAgent &&
-      (json.status === 403 || approved === false || approved === 0)
-    )
+    if (isAgent && awaitingApproval(json))
       return setAwaiting(true);
     if (!json.success) return setError(json.message ?? fallback);
     signedIn(json);
@@ -147,7 +141,7 @@ export default function Login({
         >
           Forgot password?
         </Link>
-        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+        {error ? <p className="!mt-1 text-xs leading-tight text-red-600">{error}</p> : null}
         <AuthButton
           pending={pending}
           label="Sign in"

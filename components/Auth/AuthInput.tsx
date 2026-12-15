@@ -7,6 +7,28 @@ import { useId, useState } from "react";
 
 import bluebg from "@/public/loginbg.webp";
 
+// new-password rules (signup, reset): put on the new password field, show passwordHint under it
+export const passwordRule = {
+  pattern: "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,}",
+  title: "At least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol",
+};
+export const passwordHint = (
+  <p className="!mt-1 text-xs leading-tight text-[#8a8a8a]">{passwordRule.title}</p>
+);
+
+// AU number after +61: 9 digits (412345678) or 10 with the leading 0 (0412345678). Used by signup and both profiles.
+export const phoneRule = {
+  type: "tel",
+  inputMode: "numeric" as const,
+  pattern: "0?[2-478][0-9]{8}",
+  maxLength: 10,
+  title: "Enter a valid Australian number, e.g. 0412345678",
+};
+// for plain <input>s: drop anything that isn't a digit as it's typed or pasted
+export const digitsOnly = (e: React.FormEvent<HTMLInputElement>) => {
+  e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+};
+
 export const authTagline =
   "The fastest growing realestate platform in Australia";
 
@@ -44,6 +66,11 @@ export default function AuthInput({
   placeholder,
   name,
   required,
+  block,
+  inputMode,
+  pattern,
+  title,
+  maxLength,
 }: {
   icon?: StaticImageData;
   iconClosed?: StaticImageData;
@@ -51,6 +78,11 @@ export default function AuthInput({
   placeholder: string;
   name?: string;
   required?: boolean;
+  block?: RegExp; // characters stripped as they're typed or pasted (must be a /g regex)
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
+  pattern?: string; // native check on submit; title is the message shown when it fails
+  title?: string;
+  maxLength?: number;
 }) {
   const [show, setShow] = useState(false);
   const id = useId();
@@ -62,11 +94,17 @@ export default function AuthInput({
       <div className="flex min-w-0 flex-1 flex-col justify-center px-3 py-0.5">
         <label htmlFor={id} className="text-xs leading-tight text-[#8a8a8a]">
           {placeholder}
+          {required ? <span className="text-red-600"> *</span> : null}
         </label>
         <input
           id={id}
           name={name}
           required={required}
+          inputMode={inputMode}
+          pattern={pattern}
+          title={title}
+          maxLength={maxLength}
+          onInput={block ? (e) => { const el = e.currentTarget; el.value = el.value.replace(block, ""); } : undefined}
           type={isPassword && show ? "text" : type}
           className="w-full bg-transparent text-base text-[#1f2a28] outline-none"
         />

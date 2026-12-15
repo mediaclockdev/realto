@@ -40,6 +40,14 @@ export type ApiResult<T> = {
 
 type Body = Record<string, unknown>;
 
+// an agent waiting on admin approval: the reply says is_approved false, or a 403 whose message is about approval.
+// any other 403 (duplicate email, bad code, ...) is a real error to show.
+export function awaitingApproval(json: ApiResult<unknown>) {
+  const agent = (json.data as any)?.agent ?? (json as any).agent;
+  if (agent?.is_approved === false || agent?.is_approved === 0) return true;
+  return json.status === 403 && /approv/i.test(json.message ?? "");
+}
+
 // Wrapper using our new Axios client
 async function post<T>(path: string, body: Body): Promise<ApiResult<T>> {
   try {

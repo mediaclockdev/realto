@@ -347,7 +347,7 @@ export default function AdminPanelAgents() {
                     <span
                       className={`rounded-full bg-white px-3 py-1.5 text-xs font-bold capitalize ${r.status === "active" ? "text-[#16803C]" : "text-gray-500"} ${SOFT_SHADOW}`}
                     >
-                      {r.status}
+                      {r.approved ? r.status : "pending approval"}
                     </span>
                   </td>
                   <td className="px-3">
@@ -362,28 +362,33 @@ export default function AdminPanelAgents() {
                       <MoreVertical className="size-5 text-[#E1AB18]" />
                     </button>
                     {menu === r.id && (
-                      <div ref={placeMenu} className="fixed z-50 w-40 rounded-lg bg-white py-1 text-sm shadow-lg">
-                        {!r.approved && (
+                      <div
+                        ref={placeMenu}
+                        className="fixed z-50 w-40 rounded-lg bg-white py-1 text-sm shadow-lg"
+                      >
+                        {/* not approved yet -> the only choice is Approve; Activate/Deactivate only applies once approved */}
+                        {!r.approved ? (
                           <button
                             onClick={() => act(() => approveAgent(r.id))}
                             className="block w-full px-3 py-2 text-left hover:bg-gray-50"
                           >
                             Approve
                           </button>
+                        ) : (
+                          <button
+                            onClick={() =>
+                              act(() =>
+                                setAgentStatus(
+                                  r.id,
+                                  r.status === "active" ? "inactive" : "active",
+                                ),
+                              )
+                            }
+                            className="block w-full px-3 py-2 text-left hover:bg-gray-50"
+                          >
+                            {r.status === "active" ? "Inactive" : "Active"}
+                          </button>
                         )}
-                        <button
-                          onClick={() =>
-                            act(() =>
-                              setAgentStatus(
-                                r.id,
-                                r.status === "active" ? "inactive" : "active",
-                              ),
-                            )
-                          }
-                          className="block w-full px-3 py-2 text-left hover:bg-gray-50"
-                        >
-                          {r.status === "active" ? "Deactivate" : "Activate"}
-                        </button>
                         <button
                           onClick={() =>
                             confirm(`Delete ${r.name}?`) &&

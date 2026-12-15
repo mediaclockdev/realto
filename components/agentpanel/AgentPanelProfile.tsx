@@ -48,6 +48,7 @@ import activelistingicon from "@/public/agentpanelicons/profileactivelistingicon
 import camericon from "@/public/agentpanelicons/profilecameraicon.svg";
 import languageWorld from "@/public/languageworld.svg";
 import licenseIcon from "@/public/agentpanelicons/profiledl.svg";
+import { phoneRule, digitsOnly } from "@/components/Auth/AuthInput";
 import mailIcon from "@/public/agentpanelicons/profilemailicon.svg";
 import telephoneIcon from "@/public/agentpanelicons/profiletelephoneicon.svg";
 import mobileIcon from "@/public/agentpanelicons/profilephoneicon.svg";
@@ -189,11 +190,7 @@ function FieldBox({
   );
 }
 
-const PHONE = {
-  type: "tel",
-  pattern: "\\+?[0-9 ]{8,15}",
-  title: "8-15 digits, may start with + (spaces allowed)",
-};
+const PHONE = { ...phoneRule, onInput: digitsOnly };
 
 export default function AgentPanelProfile() {
   const [agent, setAgent] = useState<Agent | null>(null);
