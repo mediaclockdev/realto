@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 const isPopupPath = (p: string) =>
   p.startsWith("/login") ||
   p.startsWith("/signup") ||
-  p.startsWith("/forgot-password");
+  p.startsWith("/forgot-password") ||
+  p.startsWith("/reset-password");
 
 // /login is always a popup: over the page you came from, or over the homepage
 // when opened directly. This remembers that page.
