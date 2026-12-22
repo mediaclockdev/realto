@@ -5,6 +5,8 @@ import {
   getChatContacts,
   deleteChatMessage,
   getChatMessages,
+  getOnlineStatus,
+  markChatRead,
   getConversations,
   openChat,
   sendChatMessage,
@@ -14,15 +16,10 @@ import {
 } from "@/lib/api/leads";
 import { photoUrl } from "@/lib/api/properties";
 import Image from "next/image";
-import { CheckCheck, FileText, MoreVertical, Paperclip, PenLine, Search, Smile, Trash2, X } from "lucide-react";
+import { CheckCheck, FileText, Home, MoreVertical, Paperclip, Reply, Search, Trash2, X } from "lucide-react";
 import messageicon from "@/public/userpanelicons/userpanelmessagesicon.svg";
-import houseicon from "@/public/propertyhouse.svg";
 import funnelicon from "@/public/hotelfunnelicon.svg";
-import callicon from "@/public/agentcallicon.svg";
 import mailicon from "@/public/contactemailicon.svg";
-import phoneicon from "@/public/contactformphoneicon.svg";
-import clockicon from "@/public/newclockicon.svg";
-import sendicon from "@/public/sendbtn.svg";
 
 const SOFT_SHADOW = "shadow-[-8px_8px_16px_0_#999FB4,6px_-6px_12px_0_#FFFFFF]";
 const GOLD_BORDER = {
@@ -33,13 +30,19 @@ const GOLD_BORDER = {
 const PERSON = "/agentpanelicons/sidebarprofileicon.svg";
 const avatar = (c?: ChatContact) => (c?.image ? photoUrl(c.image) : PERSON);
 const keyOf = (c: ChatContact) => `${c.role}-${c.id}`;
+const EMOJIS = ["😀","😂","😊","😍","👍","🙏","👏","🎉","❤️","🔥","😢","😮","🤔","👋","🏠","🔑"];
 
 export default function UserPanelMessages() {
   const [contacts, setContacts] = useState<ChatContact[]>([]);
   const [query, setQuery] = useState("");
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [active, setActive] = useState<string>();
-  const loadConversations = () => getConversations().then((r) => r.data && setConversations(r.data));
+  const [now, setNow] = useState(0); // refreshed with each inbox poll, for the "2d" labels
+  const loadConversations = () =>
+    getConversations().then((r) => {
+      setNow(Date.now());
+      if (r.data) setConversations(r.data);
+    });
   useEffect(() => {
     getChatContacts().then((r) => setContacts(r.data ?? []));
     loadConversations();
@@ -56,49 +59,113 @@ export default function UserPanelMessages() {
   const lastAt = (c: ChatContact) => Date.parse(convOf.get(keyOf(c))?.last_message_at ?? "") || 0;
   people.sort((a, b) => Number(unread(b) > 0) - Number(unread(a) > 0) || lastAt(b) - lastAt(a));
   const shown = people.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()));
-  const [conversationId, setConversationId] = useState<number>();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
+  const [file, setFile] = useState<File>();
+  const [error, setError] = useState("");
+  const [replyTo, setReplyTo] = useState<ChatMessage>();
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [online, setOnline] = useState<{ is_online: boolean; last_seen_at: string | null }>();
+  const [oldestPage, setOldestPage] = useState(1);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const lastPage = useRef(1);
 
   const contact = people.find((c) => keyOf(c) === active); // none until clicked: opening marks it read
+  const conversation = contact && convOf.get(keyOf(contact));
+  // an existing chat has an id; a new one is only created on the first send
+  const [created, setCreated] = useState<{ key: string; id: number }>();
+  const conversationId = conversation?.id ?? (created && created.key === active ? created.id : undefined);
   // the other person's messages carry their id + role; everything else is ours
   const fromThem = (m: ChatMessage) => m.sender_id === contact?.id && m.sender_role === contact?.role;
   const timeOf = (m: ChatMessage) =>
     m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
 
-  useEffect(() => {
-    if (!contact) return;
-    let id: number | undefined;
-    const load = async () => { if (id) setMessages((await getChatMessages(id)).data); };
-    setMessages([]);
-    openChat(contact).then((cid) => {
-      id = cid;
-      setConversationId(cid);
-      load().then(loadConversations); // mark_read clears this contact's badge
+  // merge by id so polling the newest page keeps older pages already loaded
+  const merge = (list: ChatMessage[]) =>
+    setMessages((prev) => {
+      const byId = new Map(prev.map((m) => [m.id, m]));
+      list.forEach((m) => byId.set(m.id, m));
+      return [...byId.values()].sort((x, y) => x.id - y.id);
     });
-    const timer = setInterval(load, 5000); // ponytail: 5s polling, swap for the socket once the backend has one
+
+  async function loadNewest(id: number) {
+    let r = await getChatMessages(id, lastPage.current);
+    if (r.totalPages > lastPage.current) {
+      lastPage.current = r.totalPages;
+      r = await getChatMessages(id, r.totalPages);
+    }
+    merge(r.data);
+  }
+
+  useEffect(() => {
+    setMessages([]);
+    setReplyTo(undefined);
+    if (!conversationId) return;
+    let live = true;
+    (async () => {
+      const first = await getChatMessages(conversationId, 1);
+      if (!live) return;
+      lastPage.current = first.totalPages;
+      setOldestPage(first.totalPages);
+      if (first.totalPages > 1) await loadNewest(conversationId);
+      else merge(first.data);
+      loadConversations(); // mark_read clears this contact's badge
+    })();
+    const timer = setInterval(() => loadNewest(conversationId), 5000); // ponytail: 5s polling, swap for the socket once the backend has one
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [conversationId]);
+
+  // online status of the open contact
+  useEffect(() => {
+    setOnline(undefined);
+    if (!contact) return;
+    const load = () => getOnlineStatus(contact).then((r) => r.data && setOnline(r.data));
+    load();
+    const timer = setInterval(load, 30000);
     return () => clearInterval(timer);
   }, [contact?.id, contact?.role]);
 
-  // keep the newest message in view
+  // keep the newest message in view, but not when older ones are prepended
   const listRef = useRef<HTMLDivElement>(null);
+  const newestId = messages.at(-1)?.id;
+  const pinned = useRef(true); // user is at the bottom, so late-loading images should keep it there
+  const toBottom = () => listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [messages.length]);
+    pinned.current = true;
+    toBottom();
+  }, [newestId]);
 
-  const [file, setFile] = useState<File>();
-  const [error, setError] = useState("");
-  const reload = () => conversationId && getChatMessages(conversationId).then((m) => setMessages(m.data));
+  async function loadOlder() {
+    if (!conversationId || oldestPage <= 1) return;
+    const el = listRef.current;
+    const from = el ? el.scrollHeight - el.scrollTop : 0;
+    const r = await getChatMessages(conversationId, oldestPage - 1);
+    merge(r.data);
+    setOldestPage(oldestPage - 1);
+    requestAnimationFrame(() => el && (el.scrollTop = el.scrollHeight - from));
+  }
 
   async function send() {
     const text = draft.trim();
-    if ((!text && !file) || !conversationId) return;
-    setDraft("");
+    if ((!text && !file) || !contact) return;
     setError("");
-    const r = await sendChatMessage(conversationId, text, file);
+    let id = conversationId;
+    if (!id) {
+      id = await openChat(contact);
+      if (!id) return setError("Could not start the chat.");
+    }
+    setDraft("");
+    const r = await sendChatMessage(id, text, file, replyTo?.id);
     if (r.success) {
       setFile(undefined);
-      reload();
+      setReplyTo(undefined);
+      if (id !== conversationId) setCreated({ key: keyOf(contact), id });
+      else loadNewest(id);
+      loadConversations();
     } else {
       setDraft(text);
       setError(r.message ?? "Message not sent.");
@@ -108,17 +175,73 @@ export default function UserPanelMessages() {
   async function remove(m: ChatMessage) {
     if (!confirm("Delete this message?")) return;
     const r = await deleteChatMessage(m.id);
-    if (r.success) reload();
+    if (r.success) setMessages((prev) => prev.filter((x) => x.id !== m.id));
     else setError(r.message ?? "Could not delete the message.");
   }
+
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const startNew = () => {
+    setQuery("");
+    setUnreadOnly(false);
+    searchRef.current?.focus();
+  };
+  const lastSeen = online?.last_seen_at
+    ? `Last seen ${new Date(online.last_seen_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}`
+    : "Offline";
+  const phone = contact?.phone ? `${contact.country_code ?? ""}${contact.phone}`.replace(/\s/g, "") : "";
+
+  // "5m", "3h", "2d" like the design
+  const ago = (iso: string) => {
+    const min = Math.max(0, (now - Date.parse(iso)) / 60000);
+    return min < 60 ? `${Math.floor(min) || 1}m` : min < 1440 ? `${Math.floor(min / 60)}h` : `${Math.floor(min / 1440)}d`;
+  };
+  const dayLabel = (m?: ChatMessage) => {
+    if (!m?.created_at) return "";
+    const d = new Date(m.created_at);
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+    return days === 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+  };
+  const visible = unreadOnly ? shown.filter((c) => unread(c) > 0) : shown;
+  const preview = (m: ChatMessage) => m.message || m.attachment_name || "Attachment";
+  const replyButton = (m: ChatMessage) => (
+    <button
+      type="button"
+      onClick={() => {
+        setReplyTo(m);
+        inputRef.current?.focus();
+      }}
+      aria-label="Reply"
+      className="opacity-0 transition group-hover:opacity-100 focus:opacity-100"
+    >
+      <Reply className="size-4 text-gray-400 hover:text-[#0A9BFF]" />
+    </button>
+  );
 
   // image inline, anything else as a download link
   const body = (m: ChatMessage, mine: boolean) => (
     <>
+      {m.reply_to_message_id && (
+        <span
+          className={`mb-1 block truncate rounded border-l-4 px-2 py-1 text-xs ${
+            mine ? "border-white/70 bg-white/20" : "border-[#0A9BFF] bg-gray-100 text-gray-600"
+          }`}
+        >
+          {(() => {
+            const o = messages.find((x) => x.id === m.reply_to_message_id);
+            return o ? preview(o) : "Earlier message";
+          })()}
+        </span>
+      )}
       {m.attachment_url &&
         (m.message_type === "image" ? (
           <a href={photoUrl(m.attachment_url)} target="_blank" rel="noreferrer">
-            <img src={photoUrl(m.attachment_url)} alt={m.attachment_name ?? ""} className="mb-1 max-h-60 rounded-lg" />
+            <img
+              src={photoUrl(m.attachment_url)}
+              alt={m.attachment_name ?? ""}
+              onLoad={() => pinned.current && toBottom()}
+              className="mb-1 max-h-60 rounded-lg"
+            />
           </a>
         ) : (
           <a
@@ -149,222 +272,305 @@ export default function UserPanelMessages() {
             Communicate with our team and get real-time support
           </p>
         </div>
-        <button
-          className={`flex items-center gap-2 rounded-lg border-t border-r border-[#DCDCDC] bg-white px-2 py-1 font-semibold ${SOFT_SHADOW}`}
-        >
-          <Image src={houseicon} alt="" className="h-10 w-14 object-contain" />
-          <span><span className="text-red-600">New</span> Message</span>
-        </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[290px_1fr_260px]">
-        {/* contacts */}
-        <aside className={`flex h-[640px] flex-col overflow-hidden rounded-xl bg-[#E4E9F3] ${SOFT_SHADOW}`}>
-          <div className="space-y-4 p-2">
-            <div
-              className={`flex items-center justify-between rounded-lg border-2 border-transparent px-2 py-1 ${SOFT_SHADOW}`}
-              style={GOLD_BORDER}
-            >
-              <span className={`flex items-center gap-2 rounded-full bg-white px-3 py-1 font-amasis text-lg font-black text-[#0a4fa0] ${SOFT_SHADOW}`}>
-                <Image src={mailicon} alt="" className="size-7" /> Inbox
-              </span>
-              <div className="flex items-center gap-2">
-                <Image src={funnelicon} alt="" className="size-9" />
-                <span className="flex size-10 items-center justify-center rounded-md border-2 border-[#8B5A2B] bg-white">
-                  <PenLine className="size-6 text-[#E1AB18]" />
+      <div className="grid grid-cols-1 gap-4">
+        <div className={`grid h-[720px] grid-cols-1 overflow-hidden rounded-2xl bg-[#F7F9FC] md:grid-cols-[minmax(260px,340px)_1fr] ${SOFT_SHADOW}`}>
+          {/* contacts */}
+          <aside className="flex min-h-0 flex-col bg-[#E4E9F3]">
+            <div className="space-y-4 p-2">
+              <div
+                className={`flex items-center justify-between rounded-xl border-2 border-transparent px-2 py-1 ${SOFT_SHADOW}`}
+                style={GOLD_BORDER}
+              >
+                <span className={`flex items-center gap-2 rounded-full bg-white px-3 py-1 font-amasis text-lg font-black text-[#0a4fa0] ${SOFT_SHADOW}`}>
+                  <Image src={mailicon} alt="" className="size-7" /> Inbox
                 </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setUnreadOnly(!unreadOnly)}
+                    aria-label={unreadOnly ? "Show all chats" : "Show unread chats only"}
+                    aria-pressed={unreadOnly}
+                    title={unreadOnly ? "Showing unread only" : "Show unread only"}
+                    className={`rounded-md ${unreadOnly ? "ring-2 ring-[#E1AB18]" : ""}`}
+                  >
+                    <Image src={funnelicon} alt="" className="size-10" />
+                  </button>
+                  <button type="button" onClick={startNew} aria-label="New message">
+                    <img src="/chaticons/pen.svg" alt="" className="size-11" />
+                  </button>
+                </div>
               </div>
+              <label className={`flex items-center rounded-full bg-white px-5 py-2.5 ${SOFT_SHADOW}`}>
+                <input
+                  ref={searchRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search Contacts"
+                  className="w-full bg-transparent font-TimesNewRoman text-xl italic outline-none placeholder:text-gray-400"
+                />
+                <Search className="size-6 text-[#E1AB18]" />
+              </label>
             </div>
-            <label className={`flex items-center rounded-full bg-white px-4 py-2 ${SOFT_SHADOW}`}>
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search Contacts"
-                className="w-full bg-transparent font-TimesNewRoman text-lg italic outline-none placeholder:text-gray-400"
-              />
-              <Search className="size-6 text-[#E1AB18]" />
-            </label>
-          </div>
-          <ul className="flex-1 overflow-y-auto">
-            {shown.length === 0 && <li className="px-6 py-4 text-sm text-gray-500">No contacts yet</li>}
-            {shown.map((c) => (
-              <li key={keyOf(c)}>
-                <button
-                  onClick={() => setActive(keyOf(c))}
-                  className={`flex w-full items-center gap-3 px-6 py-2 text-left ${
-                    keyOf(c) === (contact && keyOf(contact)) ? `rounded-xl bg-[#F4F6FA] ${SOFT_SHADOW}` : ""
-                  }`}
-                >
-                  <img src={avatar(c)} alt="" className={`size-14 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-lg font-medium">{c.name}</span>
-                    <span className={`block truncate text-xs ${unread(c) ? "font-semibold text-gray-800" : "text-gray-500"}`}>
-                      {convOf.get(keyOf(c))?.last_message || c.company_name || c.role}
-                    </span>
-                  </span>
-                  {unread(c) > 0 && (
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#FF0000] text-xs font-bold text-white shadow-[0_6px_16px_rgba(255,77,103,0.4),-5px_5px_4.2px_rgba(255,0,0,0.3)]">
-                      {unread(c) > 99 ? "99+" : unread(c)}
-                    </span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
-
-        {/* chat */}
-        <section className={`flex h-[640px] flex-col rounded-xl bg-[#F7F9FC] ${SOFT_SHADOW}`}>
-          <header className="flex items-center gap-3 border-b border-gray-200 px-6 py-3">
-            <span className="relative">
-              <img src={avatar(contact)} alt="" className={`size-11 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
-              {contact?.is_online && <span className="absolute bottom-0 right-0 size-2.5 rounded-full border border-white bg-green-500" />}
-            </span>
-            <div className="flex-1">
-              <p className="font-semibold">{contact?.name ?? "Select a contact"}</p>
-              {contact && (
-                <p className={`text-xs ${contact.is_online ? "text-green-500" : "text-gray-400"}`}>
-                  {contact.is_online ? "Online" : "Offline"}
-                </p>
+            <ul className="min-h-0 flex-1 overflow-y-auto pb-2">
+              {visible.length === 0 && (
+                <li className="px-6 py-4 text-sm text-gray-500">{unreadOnly ? "No unread chats" : "No contacts yet"}</li>
               )}
-            </div>
-            <button className={`flex size-10 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}>
-              <Image src={callicon} alt="Call" className="size-6" />
-            </button>
-            <button className={`flex size-10 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}>
-              <MoreVertical className="size-5 text-[#E1AB18]" />
-            </button>
-          </header>
+              {visible.map((c) => {
+                const conv = convOf.get(keyOf(c));
+                const selected = keyOf(c) === (contact && keyOf(contact));
+                return (
+                  <li key={keyOf(c)}>
+                    <button
+                      onClick={() => setActive(keyOf(c))}
+                      className={`flex w-full items-center gap-4 px-5 py-3 text-left ${
+                        selected ? `rounded-2xl bg-[#F4F6FA] ${SOFT_SHADOW}` : ""
+                      }`}
+                    >
+                      <img src={avatar(c)} alt="" className={`size-16 shrink-0 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xl font-medium">{c.name}</span>
+                        <span className={`flex gap-3 text-sm ${unread(c) ? "text-gray-800" : "text-gray-400"}`}>
+                          <span className="truncate">{conv?.last_message || c.company_name || c.role}</span>
+                          {conv?.last_message_at && <span className="shrink-0 text-gray-400">{ago(conv.last_message_at)}</span>}
+                        </span>
+                      </span>
+                      {unread(c) > 0 && (
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#FF0000] text-sm font-bold text-white shadow-[0_6px_16px_rgba(255,77,103,0.4),-5px_5px_4.2px_rgba(255,0,0,0.3)]">
+                          {unread(c) > 99 ? "99+" : unread(c)}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </aside>
 
-          <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            <div className="flex items-center gap-2 text-[10px] text-gray-400">
-              <span className="h-px flex-1 bg-gray-200" />
-              <span className={`rounded-full bg-white px-3 py-1 ${SOFT_SHADOW}`}>Today</span>
-              <span className="h-px flex-1 bg-gray-200" />
-            </div>
-            {messages.map((m, i) =>
-              !fromThem(m) ? (
-                <div key={m.id ?? i} className="group flex flex-col items-end">
-                  <div className="flex items-center gap-2">
+          {/* chat */}
+          <section className="flex min-h-0 flex-col">
+            <header className="flex items-center gap-4 border-b border-gray-200 px-6 py-4">
+              {contact ? (
+                <>
+                  <span className="relative">
+                    <img src={avatar(contact)} alt="" className={`size-16 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                    {online?.is_online && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full border-2 border-white bg-green-500" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-lg font-semibold">{contact.name}</p>
+                    <p className={`text-sm ${online?.is_online ? "text-green-500" : "text-gray-400"}`}>
+                      {online?.is_online ? "Online" : lastSeen}
+                    </p>
+                  </div>
+                  {phone && (
+                    <a
+                      href={`tel:${phone}`}
+                      aria-label={`Call ${contact.name}`}
+                      className={`flex size-14 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}
+                    >
+                      <img src="/chaticons/phone.svg" alt="" className="h-6 w-auto" />
+                    </a>
+                  )}
+                  <div className="relative">
                     <button
                       type="button"
-                      onClick={() => remove(m)}
-                      aria-label="Delete message"
-                      className="opacity-0 transition group-hover:opacity-100 focus:opacity-100"
+                      onClick={() => setMenuOpen(!menuOpen)}
+                      aria-label="Chat options"
+                      aria-expanded={menuOpen}
+                      className={`flex size-14 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}
                     >
-                      <Trash2 className="size-4 text-gray-400 hover:text-red-600" />
+                      <MoreVertical className="size-6 text-[#E1AB18]" />
                     </button>
-                    <div className="max-w-md rounded-xl rounded-br-none bg-[#0A9BFF] px-3 py-2 text-sm text-white shadow-[-6px_6px_12px_0_#999FB4]">
-                      {body(m, true)}
+                    {menuOpen && (
+                      <div className="absolute right-0 z-10 mt-2 w-40 overflow-hidden rounded-lg bg-white text-sm shadow-lg">
+                        {conversationId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              markChatRead(conversationId).then(loadConversations);
+                              setMenuOpen(false);
+                            }}
+                            className="block w-full px-4 py-2 text-left hover:bg-gray-100"
+                          >
+                            Mark as read
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActive(undefined);
+                            setMenuOpen(false);
+                          }}
+                          className="block w-full px-4 py-2 text-left hover:bg-gray-100"
+                        >
+                          Close chat
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="py-4 text-lg font-semibold text-gray-400">Select a contact to start chatting</p>
+              )}
+            </header>
+            {conversation?.property && (
+              <a
+                href={`/property/api-${conversation.property.id}`}
+                className="flex items-center gap-2 border-b border-gray-200 bg-[#EEF4FF] px-6 py-2 text-xs text-[#0a4fa0] hover:underline"
+              >
+                <Home className="size-4 shrink-0" />
+                About: {conversation.property.title || conversation.property.location || `Property #${conversation.property.id}`}
+              </a>
+            )}
+
+            <div
+              ref={listRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                pinned.current = el.scrollHeight - el.clientHeight - el.scrollTop < 80;
+              }}
+              className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5"
+            >
+              {oldestPage > 1 && (
+                <button
+                  type="button"
+                  onClick={loadOlder}
+                  className={`mx-auto block rounded-full bg-white px-3 py-1 text-xs text-[#0a4fa0] ${SOFT_SHADOW}`}
+                >
+                  Load older messages
+                </button>
+              )}
+              {contact && !conversationId && <p className="text-center text-sm text-gray-400">No messages yet. Say hello!</p>}
+              {messages.map((m, i) => {
+                const day = dayLabel(m);
+                const divider = day && day !== dayLabel(messages[i - 1]) && (
+                  <div className="flex items-center gap-3 text-xs text-gray-300">
+                    <span className="h-px flex-1 bg-gray-200" />
+                    <span className={`rounded-full bg-white px-4 py-1 ${SOFT_SHADOW}`}>{day}</span>
+                    <span className="h-px flex-1 bg-gray-200" />
+                  </div>
+                );
+                return !fromThem(m) ? (
+                  <div key={m.id ?? i} className="space-y-5">
+                    {divider}
+                    <div className="group flex flex-col items-end">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => remove(m)}
+                          aria-label="Delete message"
+                          className="opacity-0 transition group-hover:opacity-100 focus:opacity-100"
+                        >
+                          <Trash2 className="size-4 text-gray-400 hover:text-red-600" />
+                        </button>
+                        {replyButton(m)}
+                        <div className="max-w-md rounded-2xl bg-[#0A84FF] px-5 py-3 text-white shadow-[-8px_8px_16px_0_rgba(10,132,255,0.25)]">
+                          {body(m, true)}
+                        </div>
+                      </div>
+                      <span className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-300">
+                        {timeOf(m)}
+                        <CheckCheck className={`size-4 ${m.is_read ? "text-[#0A84FF]" : "text-gray-300"}`} />
+                      </span>
                     </div>
                   </div>
-                  <span className="mt-1 flex items-center gap-1 text-[10px] text-gray-400">
-                    {timeOf(m)} <CheckCheck className={`size-3 ${m.is_read ? "text-[#0A9BFF]" : "text-gray-400"}`} />
-                  </span>
-                </div>
-              ) : (
-                <div key={m.id ?? i} className="flex items-start gap-3">
-                  <img src={avatar(contact)} alt="" className="size-7 rounded-full object-cover" />
-                  <div>
-                    <div className={`max-w-md rounded-xl rounded-tl-none bg-white px-3 py-2 text-sm ${SOFT_SHADOW}`}>{body(m, false)}</div>
-                    <span className="mt-1 block text-[10px] text-gray-400">{timeOf(m)}</span>
+                ) : (
+                  <div key={m.id ?? i} className="space-y-5">
+                    {divider}
+                    <div className="group flex items-start gap-4">
+                      <img src={avatar(contact)} alt="" className={`size-11 shrink-0 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <div className={`max-w-md rounded-2xl bg-white px-5 py-3 ${SOFT_SHADOW}`}>{body(m, false)}</div>
+                          {replyButton(m)}
+                        </div>
+                        <span className="mt-1.5 block text-xs text-gray-300">{timeOf(m)}</span>
+                      </div>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
+              className="space-y-2 px-6 pb-5"
+            >
+              {replyTo && (
+                <p className="flex w-full items-center gap-2 rounded-lg border-l-4 border-[#0A84FF] bg-white px-3 py-1 text-xs text-gray-600">
+                  <Reply className="size-3 shrink-0" />
+                  <span className="flex-1 truncate">Replying to: {preview(replyTo)}</span>
+                  <button type="button" onClick={() => setReplyTo(undefined)} aria-label="Cancel reply">
+                    <X className="size-3" />
+                  </button>
+                </p>
+              )}
+              {(file || error) && (
+                <p className="flex w-full items-center gap-2 text-xs">
+                  {file && (
+                    <span className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-gray-700 shadow">
+                      <Paperclip className="size-3" /> {file.name}
+                      <button type="button" onClick={() => setFile(undefined)} aria-label="Remove attachment">
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  )}
+                  {error && <span className="text-red-600">{error}</span>}
+                </p>
+              )}
+              <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-2">
+                <label className="shrink-0 cursor-pointer" aria-label="Attach a file">
+                  <Paperclip className="size-9 -rotate-45 text-[#E1AB18]" />
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      setFile(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <img src="/chaticons/write.svg" alt="" className="h-12 w-auto shrink-0" />
+                <input
+                  ref={inputRef}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Type your message..."
+                  className="min-w-0 flex-1 bg-transparent font-TimesNewRoman text-xl italic outline-none placeholder:text-gray-400"
+                />
+                <div className="relative shrink-0">
+                  <button type="button" onClick={() => setEmojiOpen(!emojiOpen)} aria-label="Add emoji" aria-expanded={emojiOpen}>
+                    <img src="/chaticons/emoji.svg" alt="" className="size-12" />
+                  </button>
+                  {emojiOpen && (
+                    <div className="absolute bottom-14 right-0 z-10 grid w-48 grid-cols-6 gap-1 rounded-lg bg-white p-2 shadow-lg">
+                      {EMOJIS.map((e) => (
+                        <button
+                          key={e}
+                          type="button"
+                          onClick={() => {
+                            setDraft(draft + e);
+                            setEmojiOpen(false);
+                            inputRef.current?.focus();
+                          }}
+                          className="rounded text-lg hover:bg-gray-100"
+                        >
+                          {e}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              ),
-            )}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              send();
-            }}
-            className="flex flex-wrap items-center gap-2 px-4 pb-4"
-          >
-            {(file || error) && (
-              <p className="flex w-full items-center gap-2 text-xs">
-                {file && (
-                  <span className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-gray-700 shadow">
-                    <Paperclip className="size-3" /> {file.name}
-                    <button type="button" onClick={() => setFile(undefined)} aria-label="Remove attachment">
-                      <X className="size-3" />
-                    </button>
-                  </span>
-                )}
-                {error && <span className="text-red-600">{error}</span>}
-              </p>
-            )}
-            <label className="shrink-0 cursor-pointer" aria-label="Attach a file">
-              <Paperclip className="size-7 text-[#E1AB18]" />
-              <input
-                type="file"
-                className="hidden"
-                onChange={(e) => {
-                  setFile(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <div className="flex flex-1 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2">
-              <input
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="Type your message..."
-                className="flex-1 bg-transparent font-TimesNewRoman italic outline-none"
-              />
-              <Smile className="size-8 shrink-0 fill-yellow-300 text-amber-600" />
-              <button type="submit" aria-label="Send">
-                <Image src={sendicon} alt="" className="size-11" />
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* support */}
-        <div className="space-y-6">
-          <div className={`space-y-4 rounded-xl bg-[#E9F0FB] p-4 text-xs ${SOFT_SHADOW}`}>
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-full bg-[#DCE6F5] font-bold text-[#E1AB18]">ST</span>
-              <div className="flex-1">
-                <p className="text-sm font-semibold">Support Team</p>
-                <p className="text-[10px] text-green-500">● Online</p>
+                <button type="submit" aria-label="Send" className="shrink-0">
+                  <img src="/chaticons/sendmessage.svg" alt="" className="h-12 w-auto" />
+                </button>
               </div>
-              <span className="rounded bg-[#D6E4FA] px-1 text-[9px] font-semibold text-[#0a4fa0]">Official</span>
-            </div>
-            <div className="border-b border-white pb-3">
-              <p className="text-sm font-bold text-[#2495FF]">Description</p>
-              <p className="mt-1 text-gray-600">Our support team is here to help with your queries and booking related issues.</p>
-            </div>
-            <div className="border-b border-white pb-3">
-              <p className="flex items-center gap-2 text-sm font-bold text-[#2495FF]">
-                <Image src={mailicon} alt="" className="size-8" /> Email
-              </p>
-              <p className="mt-1 text-[#0a4fa0]">support@realto.com.au</p>
-            </div>
-            <div className="border-b border-white pb-3">
-              <p className="flex items-center gap-2 text-sm font-bold text-[#2495FF]">
-                <Image src={phoneicon} alt="" className="size-8" /> Phone
-              </p>
-              <p className="mt-1 text-[#0a4fa0]">+61 485 812 008</p>
-            </div>
-            <div>
-              <p className="flex items-center gap-2 text-sm font-bold text-[#2495FF]">
-                <Image src={clockicon} alt="" className="size-7" /> Working Hours
-              </p>
-              <dl className="mt-2 grid grid-cols-[70px_1fr] gap-y-1 font-semibold">
-                <dt>Mon - Fri:</dt><dd>8:00 AM - 8:00 PM</dd>
-                <dt>Sat - Sun:</dt><dd>9:00 AM - 5:00 PM</dd>
-              </dl>
-            </div>
-          </div>
-
-          <div className="rounded-xl border-2 border-[#5DB8FF] bg-gradient-to-br from-[#1E6BFF] to-[#00B4FF] p-4 text-white shadow-[0_0_16px_#5DB8FF]">
-            <p className="font-bold">Need Help ?</p>
-            <p className="mt-1 text-[10px]">Contact our support team 24/7</p>
-            <button className="mt-3 rounded-md border border-[#E1AB18] bg-white px-3 py-1 text-[10px] font-semibold text-[#B8962E]">
-              Contact support
-            </button>
-          </div>
+            </form>
+          </section>
         </div>
       </div>
     </main>

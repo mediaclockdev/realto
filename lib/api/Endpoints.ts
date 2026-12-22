@@ -183,6 +183,9 @@ export const Endpoints = {
     contacts: "/api/chat/contacts",
     messages: "/api/chat/conversations/:id/messages",
     message: "/api/chat/messages/:id",
+    unreadCount: "/api/chat/unread-count",
+    onlineStatus: "/api/chat/online-status",
+    read: "/api/chat/conversations/:id/read",
   },
   agentleadManagement: {
     inquryListing: "/api/inquiries",

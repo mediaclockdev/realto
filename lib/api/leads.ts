@@ -73,6 +73,8 @@ export type ChatContact = {
   email?: string;
   company_name?: string | null;
   title?: string | null;
+  phone?: string | null;
+  country_code?: string | null;
   image?: string | null;
   is_online?: boolean;
   last_seen_at?: string | null;
@@ -88,6 +90,7 @@ export type ChatMessage = {
   sender_role?: string;
   created_at?: string;
   is_read?: boolean;
+  reply_to_message_id?: number | null;
   message_type?: string;
   attachment_url?: string | null;
   attachment_name?: string | null;
@@ -103,17 +106,22 @@ export const openChat = async (c: ChatContact) => {
 
 const messagesUrl = (id: number) => Endpoints.chat.messages.replace(":id", String(id));
 
-// data may be the array itself or wrap it ({ messages } / { data }); always hand back an array
-export const getChatMessages = async (id: number) => {
-  const r = await call<any>(() => axiosClient.get(messagesUrl(id), { params: { page: 1, limit: 50, mark_read: true } }));
+// page 1 is the OLDEST page; the newest messages are on the last page
+export const CHAT_PAGE = 30;
+export const getChatMessages = async (id: number, page = 1) => {
+  const r = await call<any>(() =>
+    axiosClient.get(messagesUrl(id), { params: { page, limit: CHAT_PAGE, mark_read: true } }),
+  );
   const d = r.data;
-  const list = Array.isArray(d) ? d : Array.isArray(d?.messages) ? d.messages : Array.isArray(d?.data) ? d.data : [];
-  return { ...r, data: list as ChatMessage[] };
+  const list = Array.isArray(d) ? d : Array.isArray(d?.messages) ? d.messages : [];
+  const totalPages: number = (r as any).pagination?.totalPages ?? 1;
+  return { ...r, data: list as ChatMessage[], totalPages, conversation: d?.conversation as ChatConversation | undefined };
 };
 
-export const sendChatMessage = (id: number, message: string, file?: File) => {
+export const sendChatMessage = (id: number, message: string, file?: File, replyTo?: number) => {
   const body = new FormData();
   body.append("message", message);
+  if (replyTo) body.append("reply_to_message_id", String(replyTo));
   body.append("message_type", !file ? "text" : file.type.startsWith("image/") ? "image" : "file");
   if (file) body.append("attachment", file);
   return call<ChatMessage>(() => axiosClient.post(messagesUrl(id), body, { headers: { "Content-Type": "multipart/form-data" } }));
@@ -122,6 +130,7 @@ export const sendChatMessage = (id: number, message: string, file?: File) => {
 export type ChatConversation = {
   id: number;
   other_participant: ChatContact;
+  property?: { id: number; title?: string | null; location?: string | null } | null;
   last_message?: string | null;
   last_message_at?: string | null;
   unread_count?: number;
@@ -132,3 +141,14 @@ export const getConversations = () =>
 
 export const deleteChatMessage = (id: number) =>
   call(() => axiosClient.delete(Endpoints.chat.message.replace(":id", String(id))));
+
+export const markChatRead = (id: number) =>
+  call(() => axiosClient.patch(Endpoints.chat.read.replace(":id", String(id))));
+
+export const getOnlineStatus = (c: ChatContact) =>
+  call<{ is_online: boolean; last_seen_at: string | null }>(() =>
+    axiosClient.get(Endpoints.chat.onlineStatus, { params: { id: c.id, role: c.role } }),
+  );
+
+export const getUnreadTotal = () =>
+  call<{ total_unread: number }>(() => axiosClient.get(Endpoints.chat.unreadCount));

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Search, Bell, Menu, X } from "lucide-react";
 import LogoutButton from "@/components/LogoutButton";
+import ChatUnreadBadge from "@/components/ChatUnreadBadge";
 import realtoLogo from "@/public/Realto Logo - 1.webp";
 import searchFlag from "@/public/austrilaflag.svg";
 import HeaderAvatar from "@/components/HeaderAvatar";
@@ -114,6 +115,7 @@ export default function UserPanelLayout({
                   <span className={active ? styles.labelActive : styles.label }>
                     {label}
                   </span>
+                  {label === "Messages" && <ChatUnreadBadge />}
                   <Image src={Icon} alt="" className={styles.icon} />
                 </Link>
               );
