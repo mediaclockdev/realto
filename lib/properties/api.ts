@@ -51,7 +51,6 @@ export function toListing(p: Property): ListingProperty {
     agentLocation: company,
     agentPhone: p.agent?.phone ? `${p.agent.country_code ?? ""} ${p.agent.phone}`.trim() : "",
     agentEmail: p.agent?.email ?? "",
-    agentId: p.agent?.id ?? p.agent_id,
     agentImage,
     agentImageCard: agentImage,
     buyiconImages: isLand ? undefined : buyPropertyFeatureIcons,

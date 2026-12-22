@@ -57,13 +57,6 @@ export const listLeads = (params?: Record<string, string | number>) =>
     axiosClient.get(Endpoints.agentleadManagement.inquryListing, { params }),
   );
 
-// user → agent chat about a listing; the API returns the existing conversation if there is one
-export const startAgentChat = (agentId: number, propertyId: number) =>
-  axiosClient.post(Endpoints.chat.conversations, {
-    receiver_id: agentId,
-    receiver_role: "agent",
-    property_id: propertyId,
-  });
 
 export type ChatContact = {
   id: number;
