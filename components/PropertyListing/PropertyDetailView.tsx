@@ -4,6 +4,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { isApiListing } from "@/lib/properties/api";
 import { categoryImages, listItems } from "@/lib/api/categories";
 import { Endpoints } from "@/lib/api/Endpoints";
+import { startAgentChat } from "@/lib/api/leads";
+import { useRouter } from "next/navigation";
 import Image, { type StaticImageData } from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ListingVariant } from "@/lib/listings/types";
@@ -118,6 +120,17 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
   };
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const router = useRouter();
+  const [chatError, setChatError] = useState("");
+  async function messageAgent() {
+    if (!localStorage.getItem("token")) return router.push("/login");
+    try {
+      await startAgentChat(property.agentId!, Number(property.id.replace("api-", "")));
+      router.push("/userpanel/messages");
+    } catch {
+      setChatError("Could not start the chat. Please try again.");
+    }
+  }
   const [showLeft, setShowLeft] = useState(false);
   const [showRight, setShowRight] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
@@ -513,6 +526,16 @@ const PropertyDetailView: React.FC<PropertyDetailViewProps> = ({
                   Send an inquiry
                 </p>
               </button>
+              {isReal && property.agentId && (
+                <button
+                  type="button"
+                  onClick={messageAgent}
+                  className="mt-3 w-full rounded-2xl bg-[#0A9BFF] py-3 text-base font-bold text-white shadow-md lg:text-xl"
+                >
+                  Message agent
+                </button>
+              )}
+              {chatError && <p className="mt-2 text-sm text-red-600">{chatError}</p>}
             </div>
           </div>
         </div>

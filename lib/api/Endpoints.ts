@@ -178,6 +178,12 @@ export const Endpoints = {
     topPerformingListings: "/api/dashboard/top-performing-listings",
     leadsViewsOverview: "/api/dashboard/leads-views-overview",
   },
+  chat: {
+    conversations: "/api/chat/conversations",
+    contacts: "/api/chat/contacts",
+    messages: "/api/chat/conversations/:id/messages",
+    message: "/api/chat/messages/:id",
+  },
   agentleadManagement: {
     inquryListing: "/api/inquiries",
     createLead: "/api/inquiries",

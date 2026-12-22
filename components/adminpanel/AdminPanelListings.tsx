@@ -94,7 +94,13 @@ const filters = [
   "Status",
   "Agent",
 ];
-const tabs = ["All Properties", "Buy", "Rent"];
+// these tabs ask the server for their own list; Buy/Rent filter the full list in the browser
+const tabParams: Record<string, Record<string, string>> = {
+  "Land for Sale": { type: "Land" },
+  Commercial: { category: "Commercial" },
+  Luxury: { category: "Luxury" },
+};
+const tabs = ["All Properties", "Buy", "Rent", ...Object.keys(tabParams)];
 const columns = [
   "Property",
   "Type",
@@ -124,27 +130,36 @@ export default function AdminPanelListings() {
     setError("");
     setRows((rs) => rs.filter((x) => x.id !== r.id));
   };
+  const [tab, setTab] = useState("All Properties");
   useEffect(() => {
     axiosClient
       .get(Endpoints.adminProperties.stats)
       .then((r) => setStats(r.data?.data ?? {}))
       .catch(() => {});
+  }, []);
+  // Buy/Rent share the full list, so only refetch when the server-side filter changes
+  const serverFilter = tabParams[tab];
+  useEffect(() => {
+    let stale = false;
+    setLoading(true);
     axiosClient
       // ponytail: fetches up to 1000 and pages in the browser; switch to server page/limit/search past that
       .get(Endpoints.adminProperties.list, {
-        params: { limit: 1000, sort: "newest" },
+        params: { limit: 1000, sort: "newest", ...serverFilter },
       })
-      .then((r) => setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
+      .then((r) => !stale && setRows(((r.data?.data ?? []) as ApiProperty[]).map(toRow)))
       .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-  const [tab, setTab] = useState("All Properties");
+      .finally(() => !stale && setLoading(false));
+    return () => {
+      stale = true;
+    };
+  }, [serverFilter]);
   const [page, setPage] = useState(1);
   const PER_PAGE = 10;
   const needle = q.trim().toLowerCase();
   const filtered = rows.filter(
     (r) =>
-      (tab === "All Properties" ||
+      (!(tab === "Buy" || tab === "Rent") ||
         r.type.toLowerCase() === tab.toLowerCase()) &&
       (!needle ||
         `${r.id} ${r.title} ${r.location} ${r.cat} ${r.agent}`

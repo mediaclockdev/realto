@@ -12,6 +12,7 @@ export interface ListingProperty {
   priceRange: string;
   propertyType: string;
   agentName: string;
+  agentId?: number;
   agentCompany: ImageSource;
   agentLocation: string;
   agentPhone: string;
