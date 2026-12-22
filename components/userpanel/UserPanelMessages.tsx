@@ -16,7 +16,7 @@ import {
 } from "@/lib/api/leads";
 import { photoUrl } from "@/lib/api/properties";
 import Image from "next/image";
-import { CheckCheck, FileText, Home, MoreVertical, Paperclip, Reply, Search, Trash2, X } from "lucide-react";
+import { CheckCheck, ChevronLeft, FileText, Home, MoreVertical, Paperclip, Reply, Search, Trash2, X } from "lucide-react";
 import messageicon from "@/public/userpanelicons/userpanelmessagesicon.svg";
 import funnelicon from "@/public/hotelfunnelicon.svg";
 import mailicon from "@/public/contactemailicon.svg";
@@ -277,7 +277,7 @@ export default function UserPanelMessages() {
       <div className="grid grid-cols-1 gap-4">
         <div className={`grid h-[720px] grid-cols-1 overflow-hidden rounded-2xl bg-[#F7F9FC] md:grid-cols-[minmax(260px,340px)_1fr] ${SOFT_SHADOW}`}>
           {/* contacts */}
-          <aside className="flex min-h-0 flex-col bg-[#E4E9F3]">
+          <aside className={`min-h-0 flex-col bg-[#E4E9F3] ${contact ? "hidden md:flex" : "flex"}`}>
             <div className="space-y-4 p-2">
               <div
                 className={`flex items-center justify-between rounded-xl border-2 border-transparent px-2 py-1 ${SOFT_SHADOW}`}
@@ -349,12 +349,15 @@ export default function UserPanelMessages() {
           </aside>
 
           {/* chat */}
-          <section className="flex min-h-0 flex-col">
-            <header className="flex items-center gap-4 border-b border-gray-200 px-6 py-4">
+          <section className={`min-h-0 flex-col ${contact ? "flex" : "hidden md:flex"}`}>
+            <header className="flex items-center gap-3 border-b border-gray-200 px-4 py-4 sm:gap-4 sm:px-6">
               {contact ? (
                 <>
+                  <button type="button" onClick={() => setActive(undefined)} aria-label="Back to contacts" className="md:hidden">
+                    <ChevronLeft className="size-7 text-[#E1AB18]" />
+                  </button>
                   <span className="relative">
-                    <img src={avatar(contact)} alt="" className={`size-16 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                    <img src={avatar(contact)} alt="" className={`size-12 sm:size-16 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
                     {online?.is_online && <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full border-2 border-white bg-green-500" />}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -367,7 +370,7 @@ export default function UserPanelMessages() {
                     <a
                       href={`tel:${phone}`}
                       aria-label={`Call ${contact.name}`}
-                      className={`flex size-14 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}
+                      className={`flex size-11 sm:size-14 shrink-0 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}
                     >
                       <img src="/chaticons/phone.svg" alt="" className="h-6 w-auto" />
                     </a>
@@ -378,7 +381,7 @@ export default function UserPanelMessages() {
                       onClick={() => setMenuOpen(!menuOpen)}
                       aria-label="Chat options"
                       aria-expanded={menuOpen}
-                      className={`flex size-14 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}
+                      className={`flex size-11 sm:size-14 items-center justify-center rounded-full bg-white ${SOFT_SHADOW}`}
                     >
                       <MoreVertical className="size-6 text-[#E1AB18]" />
                     </button>
@@ -430,7 +433,7 @@ export default function UserPanelMessages() {
                 const el = e.currentTarget;
                 pinned.current = el.scrollHeight - el.clientHeight - el.scrollTop < 80;
               }}
-              className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5"
+              className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6"
             >
               {oldestPage > 1 && (
                 <button
@@ -498,7 +501,7 @@ export default function UserPanelMessages() {
                 e.preventDefault();
                 send();
               }}
-              className="space-y-2 px-6 pb-5"
+              className="space-y-2 px-3 pb-4 sm:px-6 sm:pb-5"
             >
               {replyTo && (
                 <p className="flex w-full items-center gap-2 rounded-lg border-l-4 border-[#0A84FF] bg-white px-3 py-1 text-xs text-gray-600">
@@ -522,9 +525,9 @@ export default function UserPanelMessages() {
                   {error && <span className="text-red-600">{error}</span>}
                 </p>
               )}
-              <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-2">
+              <div className="flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3 py-2 sm:gap-3 sm:px-4">
                 <label className="shrink-0 cursor-pointer" aria-label="Attach a file">
-                  <Paperclip className="size-9 -rotate-45 text-[#E1AB18]" />
+                  <Paperclip className="size-7 -rotate-45 text-[#E1AB18] sm:size-9" />
                   <input
                     type="file"
                     className="hidden"
@@ -534,7 +537,7 @@ export default function UserPanelMessages() {
                     }}
                   />
                 </label>
-                <img src="/chaticons/write.svg" alt="" className="h-12 w-auto shrink-0" />
+                <img src="/chaticons/write.svg" alt="" className="hidden h-12 w-auto shrink-0 sm:block" />
                 <input
                   ref={inputRef}
                   value={draft}
@@ -544,7 +547,7 @@ export default function UserPanelMessages() {
                 />
                 <div className="relative shrink-0">
                   <button type="button" onClick={() => setEmojiOpen(!emojiOpen)} aria-label="Add emoji" aria-expanded={emojiOpen}>
-                    <img src="/chaticons/emoji.svg" alt="" className="size-12" />
+                    <img src="/chaticons/emoji.svg" alt="" className="size-10 sm:size-12" />
                   </button>
                   {emojiOpen && (
                     <div className="absolute bottom-14 right-0 z-10 grid w-48 grid-cols-6 gap-1 rounded-lg bg-white p-2 shadow-lg">
@@ -566,7 +569,7 @@ export default function UserPanelMessages() {
                   )}
                 </div>
                 <button type="submit" aria-label="Send" className="shrink-0">
-                  <img src="/chaticons/sendmessage.svg" alt="" className="h-12 w-auto" />
+                  <img src="/chaticons/sendmessage.svg" alt="" className="h-10 w-auto sm:h-12" />
                 </button>
               </div>
             </form>
