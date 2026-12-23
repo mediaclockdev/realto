@@ -1,7 +1,9 @@
 "use client";
 
 import { phoneRule, digitsOnly } from "@/components/Auth/AuthInput";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PanelSkeleton } from "@/components/Skeleton";
+import { photoUrl } from "@/lib/api/properties";
 import Image from "next/image";
 import {
   CheckCircle2,
@@ -35,6 +37,7 @@ const fieldNames: Record<string, string> = {
 
 // same checks as signup / agent profile
 const fieldRules: Record<string, React.InputHTMLAttributes<HTMLInputElement>> = {
+  "Full Name": { required: true, minLength: 2 },
   "Email Address": { type: "email", required: true },
   "Phone Number": { ...phoneRule, onInput: digitsOnly },
 };
@@ -44,20 +47,17 @@ const personalFields = [
     label: "Full Name",
     value: "",
     icon: undefined,
-    valid: true,
   },
   {
     label: "Email Address",
     value: "",
     icon: Mail,
-    valid: true,
   },
-  { label: "Phone Number", value: "", icon: Phone, valid: true },
+  { label: "Phone Number", value: "", icon: Phone },
   {
     label: "Address",
     value: "",
     icon: Home,
-    valid: true,
     full: true,
   },
 ];
@@ -65,7 +65,6 @@ const personalFields = [
 const bio = {
   label: "About / Bio",
   value: "",
-  valid: false,
 };
 
 const socialLinks = [
@@ -79,10 +78,20 @@ const socialLinks = [
     icon: Facebook,
     placeholder: "https://www.facebook....",
   },
-  { label: "Youtube", icon: Youtube, placeholder: "https://www.facebook...." },
+  { label: "Youtube", icon: Youtube, placeholder: "https://www.youtube...." },
 ];
 
 
+
+// social_links may come back as an object or as a JSON string
+function parseLinks(v: User["social_links"]): Record<string, string> {
+  if (typeof v !== "string") return v ?? {};
+  try {
+    return JSON.parse(v) ?? {};
+  } catch {
+    return {};
+  }
+}
 
 function StatusDot({ valid }: { valid: boolean }) {
   return valid ? (
@@ -96,13 +105,11 @@ function FieldBox({
   label,
   value,
   icon: Icon,
-  valid,
   full,
 }: {
   label: string;
   value: string;
   icon?: typeof Mail;
-  valid: boolean;
   full?: boolean;
 }) {
   return (
@@ -113,7 +120,7 @@ function FieldBox({
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-sm text-gray-500">
-          <StatusDot valid={valid} />
+          <StatusDot valid={!!value} />
           {label}
         </span>
         <input
@@ -131,8 +138,15 @@ function FieldBox({
 
 export default function UserPanelProfile() {
   const [user, setUser] = useState<User>();
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    getUserProfile().then((r) => r.success && setUser(r.data));
+    getUserProfile().then((r) => {
+      if (r.success && r.data) setUser(r.data);
+      else setError(r.message || "Failed to load profile details.");
+    });
   }, []);
 
   const fields = personalFields.map((f) => {
@@ -150,16 +164,33 @@ export default function UserPanelProfile() {
   });
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const r = await updateUserProfile(Object.fromEntries(new FormData(e.currentTarget)));
-    if (r.success) {
-      toast.success("Profile updated");
-      setUser((u) => ({ ...u, ...(r.data ?? Object.fromEntries(new FormData(e.currentTarget))) }));
-    } else toast.error(r.message ?? "Update failed");
+    const form = new FormData(e.currentTarget);
+    const hasPhoto = !!(form.get("image") as File | null)?.size;
+    if (!hasPhoto) form.delete("image");
+    const links = { ...parseLinks(user?.social_links) };
+    socialLinks.forEach(({ label }) => {
+      const key = label.toLowerCase();
+      links[key] = String(form.get(key) ?? "").trim();
+      form.delete(key);
+    });
+    form.set("social_links", JSON.stringify(links));
+    const fields = Object.fromEntries(form);
+    setSaving(true);
+    const r = await updateUserProfile(hasPhoto ? form : fields); // multipart only when there's a photo
+    setSaving(false);
+    if (!r.success) return toast.error(r.message ?? "Update failed");
+    toast.success("Profile updated");
+    delete fields.image;
+    setUser((u) => ({ ...u, ...fields, ...r.data }));
+    if (r.data?.image) setPreview("");
   }
   const bioValue = user?.bio || "";
+  const links = parseLinks(user?.social_links);
 
+  if (error) return <div className="p-8 text-center text-red-500">{error}</div>;
+  if (!user) return <PanelSkeleton />;
   return (
-    <main className="space-y-5">
+    <form ref={formRef} onSubmit={save} className="space-y-5">
       <div>
         <p className="flex w-fit items-center gap-2 rounded-lg border border-yellow-400 bg-white px-3 py-2 font-bold text-[#E1AB18]">
           Profile
@@ -176,22 +207,31 @@ export default function UserPanelProfile() {
           <div className="flex items-center gap-4">
             <div className="relative">
               <Image
-                src={avatar}
+                src={preview || (user.image ? photoUrl(user.image) : avatar)}
+                unoptimized={!!preview}
                 width={240}
                 height={240}
                 alt={user?.name ?? ""}
                 className="size-60 rounded-full object-cover"
               />
-              <button
-                className="absolute bottom-0 right-0"
-                aria-label="Change photo"
-              >
+              <label className="absolute bottom-0 right-0 cursor-pointer" aria-label="Change photo">
                 <Image
                   src={camericon}
                   alt="camera icon"
                   className="size-auto "
                 />
-              </button>
+                <input
+                  type="file"
+                  name="image"
+                  accept="image/*"
+                  aria-label="Change photo"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    setPreview(f ? URL.createObjectURL(f) : "");
+                  }}
+                />
+              </label>
             </div>
             <div>
               <p className="text-3xl font-bold text-[#2495FF]">{user?.name ?? ""}</p>
@@ -205,8 +245,8 @@ export default function UserPanelProfile() {
             </div>
           </div>
           <button
-            type="submit"
-            form="profile-form"
+            type="button"
+            onClick={() => formRef.current?.querySelector<HTMLInputElement>("[name=name]")?.focus()}
             className={`relative cursor-pointer ml-10 mt-8 rounded-lg border border-gray-300 bg-white px-12 py-3 text-base font-bold text-[#004BCA] ${SOFT_SHADOW}`}
           >
             <Image
@@ -221,7 +261,7 @@ export default function UserPanelProfile() {
 
       <div className="grid grid-cols-1 gap-5 ">
         {/* Left column */}
-        <form id="profile-form" onSubmit={save} className={SECTION}>
+        <div className={SECTION}>
           <p className={HEADING_PILL}>Personal Information</p>
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {fields.map((field) => (
@@ -229,13 +269,14 @@ export default function UserPanelProfile() {
             ))}
             <label className="rounded-2xl border-2 border-[#E1AB18] px-4 py-2.5 sm:col-span-2">
               <span className="flex items-center gap-1.5 text-sm text-gray-500">
-                <StatusDot valid={bio.valid} />
+                <StatusDot valid={!!bioValue} />
                 {bio.label}
               </span>
               <textarea
                 rows={3}
                 key={bioValue}
                 name="bio"
+                maxLength={1000}
                 defaultValue={bioValue}
                 className="mt-0.5 w-full resize-none text-lg text-gray-900 outline-none"
               />
@@ -251,7 +292,10 @@ export default function UserPanelProfile() {
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-gray-500">{label}</span>
                   <input
-                    type="text"
+                    type="url"
+                    name={label.toLowerCase()}
+                    key={links[label.toLowerCase()]}
+                    defaultValue={links[label.toLowerCase()]}
                     placeholder={placeholder}
                     className="mt-0.5 w-full text-sm text-gray-900 outline-none placeholder:text-gray-400"
                   />
@@ -260,15 +304,19 @@ export default function UserPanelProfile() {
               </label>
             ))}
           </div>
-        </form>
+        </div>
 
       </div>
 
       <div className="flex justify-end">
-        <button className="rounded-xl bg-blue-600 px-8 py-3 font-bold text-white">
-          Save Changes
+        <button
+          type="submit"
+          disabled={saving}
+          className="rounded-xl bg-blue-600 px-8 py-3 font-bold text-white disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save Changes"}
         </button>
       </div>
-    </main>
+    </form>
   );
 }

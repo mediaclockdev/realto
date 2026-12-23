@@ -39,7 +39,7 @@ Frontend: Next.js 16 + axios. Base URL = `NEXT_PUBLIC_API_URL`. Auth = `Authoriz
 | ✅ | GET | `/api/agents/profile` | agent profile (name, title, bio, languages, license_no, company_name/address, social_links, total_experience, website, image, member_since…) |
 | ✅ | PUT | `/api/agents/profile` | update the above |
 | ✅ | GET | `/api/profile/` | user profile |
-| ✅ | PUT | `/api/users/profile` | `name, phone, address, bio…` |
+| ✅ | PUT | `/api/profile/` | `name, phone, address, bio…` |
 | 🆕 | POST | `/api/profile/avatar` | multipart `image` (agent + user) |
 | ✅ | POST | `/api/agents/change-password` | `current_password, new_password` |
 | ✅ | POST | `/api/users/change-password` | same |

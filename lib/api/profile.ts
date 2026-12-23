@@ -11,6 +11,8 @@ export type User = {
   phone?: string;
   address?: string | null;
   bio?: string | null;
+  image?: string | null;
+  social_links?: Record<string, string> | string | null;
   created_at?: string;
   email_notifications?: number;
   sms_notifications?: number;
@@ -60,6 +62,6 @@ export const getUserProfile = () => {
   return get<User>(Endpoints.userprofile.get);
 };
 
-export const updateUserProfile = (body: Record<string, unknown>) => {
+export const updateUserProfile = (body: Record<string, unknown> | FormData) => {
   return put<User>(Endpoints.userprofile.update, body);
 };

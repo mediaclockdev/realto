@@ -26,7 +26,7 @@ export const Endpoints = {
   },
   userprofile: {
     get: "/api/profile/",
-    update: "/api/users/profile",
+    update: "/api/profile/",
   },
   agentprofile: {
     get: "/api/agents/profile",
