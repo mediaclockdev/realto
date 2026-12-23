@@ -15,6 +15,7 @@ import {
   type ChatMessage,
 } from "@/lib/api/leads";
 import { photoUrl } from "@/lib/api/properties";
+import { chatSocket } from "@/lib/chatSocket";
 import Image from "next/image";
 import { CheckCheck, ChevronLeft, FileText, Home, MoreVertical, Paperclip, Reply, Search, Trash2, X } from "lucide-react";
 import messageicon from "@/public/userpanelicons/userpanelmessagesicon.svg";
@@ -44,10 +45,15 @@ export default function UserPanelMessages() {
       if (r.data) setConversations(r.data);
     });
   useEffect(() => {
-    getChatContacts().then((r) => setContacts(r.data ?? []));
+    const loadContacts = () => getChatContacts().then((r) => r.data && setContacts(r.data));
+    loadContacts();
     loadConversations();
     const timer = setInterval(loadConversations, 5000); // ponytail: polling, same as messages
-    return () => clearInterval(timer);
+    const contactsTimer = setInterval(loadContacts, 30000); // keeps the online dots fresh
+    return () => {
+      clearInterval(timer);
+      clearInterval(contactsTimer);
+    };
   }, []);
 
   // contacts + anyone we already chat with, unread first, then the newest message
@@ -81,6 +87,57 @@ export default function UserPanelMessages() {
   const timeOf = (m: ChatMessage) =>
     m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
 
+  // who is typing, by conversation id; the value is the sender so our own other tabs don't count
+  const [typing, setTyping] = useState<Record<number, string | undefined>>({});
+  const isTyping = (c: ChatContact, id = convOf.get(keyOf(c))?.id) => !!id && typing[id] === keyOf(c);
+  const theyType = !!contact && isTyping(contact, conversationId);
+  useEffect(() => {
+    type Typing = { conversation_id: number; sender_id: number; sender_role: string };
+    const timers: Record<number, ReturnType<typeof setTimeout>> = {};
+    const hide = ({ conversation_id: id }: { conversation_id: number }) => {
+      clearTimeout(timers[id]);
+      setTyping((t) => ({ ...t, [id]: undefined }));
+    };
+    const show = (e: Typing) => {
+      clearTimeout(timers[e.conversation_id]);
+      timers[e.conversation_id] = setTimeout(() => hide(e), 5000); // in case the stop event never arrives
+      setTyping((t) => ({ ...t, [e.conversation_id]: `${e.sender_role}-${e.sender_id}` }));
+    };
+    const onMessage = (m: { conversation_id: number }) => {
+      hide(m);
+      loadConversations();
+    };
+    chatSocket.on("user_typing", show);
+    chatSocket.on("user_stop_typing", hide);
+    chatSocket.on("new_message", onMessage);
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+      chatSocket.off("user_typing", show);
+      chatSocket.off("user_stop_typing", hide);
+      chatSocket.off("new_message", onMessage);
+    };
+  }, []);
+
+  // tell the other person we're typing: at most every 2s, and stop after 2.5s without input
+  const typingIn = useRef<{ id: number; at: number }>(undefined);
+  const stopTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const stopTyping = () => {
+    clearTimeout(stopTimer.current);
+    if (typingIn.current && chatSocket.connected) chatSocket.emit("stop_typing", { conversation_id: typingIn.current.id });
+    typingIn.current = undefined;
+  };
+  const changeDraft = (text: string) => {
+    setDraft(text);
+    if (!text.trim()) return stopTyping();
+    if (!conversationId || !chatSocket.connected) return; // a brand-new chat has no conversation yet
+    if (Date.now() - (typingIn.current?.at ?? 0) >= 2000) {
+      typingIn.current = { id: conversationId, at: Date.now() };
+      chatSocket.emit("typing", { conversation_id: conversationId });
+    }
+    clearTimeout(stopTimer.current);
+    stopTimer.current = setTimeout(stopTyping, 2500);
+  };
+
   // merge by id so polling the newest page keeps older pages already loaded
   const merge = (list: ChatMessage[]) =>
     setMessages((prev) => {
@@ -112,10 +169,16 @@ export default function UserPanelMessages() {
       else merge(first.data);
       loadConversations(); // mark_read clears this contact's badge
     })();
-    const timer = setInterval(() => loadNewest(conversationId), 5000); // ponytail: 5s polling, swap for the socket once the backend has one
+    const timer = setInterval(() => loadNewest(conversationId), 5000); // fallback for when the socket is down, and picks up read ticks
+    const onMessage = (m: { conversation_id: number }) => {
+      if (m.conversation_id === conversationId) loadNewest(conversationId);
+    };
+    chatSocket.on("new_message", onMessage);
     return () => {
       live = false;
       clearInterval(timer);
+      chatSocket.off("new_message", onMessage);
+      stopTyping();
     };
   }, [conversationId]);
 
@@ -138,6 +201,9 @@ export default function UserPanelMessages() {
     pinned.current = true;
     toBottom();
   }, [newestId]);
+  useEffect(() => {
+    if (theyType && pinned.current) toBottom();
+  }, [theyType]);
 
   async function loadOlder() {
     if (!conversationId || oldestPage <= 1) return;
@@ -153,6 +219,7 @@ export default function UserPanelMessages() {
     const text = draft.trim();
     if ((!text && !file) || !contact) return;
     setError("");
+    stopTyping();
     let id = conversationId;
     if (!id) {
       id = await openChat(contact);
@@ -328,11 +395,20 @@ export default function UserPanelMessages() {
                         selected ? `rounded-2xl bg-[#F4F6FA] ${SOFT_SHADOW}` : ""
                       }`}
                     >
-                      <img src={avatar(c)} alt="" className={`size-16 shrink-0 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                      <span className="relative shrink-0">
+                        <img src={avatar(c)} alt="" className={`size-16 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                        {(conv?.other_participant.is_online ?? c.is_online) && (
+                          <span role="img" aria-label="Online" className="absolute bottom-0.5 right-0.5 size-4 rounded-full border-2 border-white bg-green-500" />
+                        )}
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xl font-medium">{c.name}</span>
                         <span className={`flex gap-3 text-sm ${unread(c) ? "text-gray-800" : "text-gray-400"}`}>
-                          <span className="truncate">{conv?.last_message || c.company_name || c.role}</span>
+                          {isTyping(c) ? (
+                            <span className="text-green-500">Typing...</span>
+                          ) : (
+                            <span className="truncate">{conv?.last_message || c.company_name || c.role}</span>
+                          )}
                           {conv?.last_message_at && <span className="shrink-0 text-gray-400">{ago(conv.last_message_at)}</span>}
                         </span>
                       </span>
@@ -362,8 +438,8 @@ export default function UserPanelMessages() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-lg font-semibold">{contact.name}</p>
-                    <p className={`text-sm ${online?.is_online ? "text-green-500" : "text-gray-400"}`}>
-                      {online?.is_online ? "Online" : lastSeen}
+                    <p className={`text-sm ${theyType || online?.is_online ? "text-green-500" : "text-gray-400"}`}>
+                      {theyType ? "Typing..." : online?.is_online ? "Online" : lastSeen}
                     </p>
                   </div>
                   {phone && (
@@ -494,6 +570,20 @@ export default function UserPanelMessages() {
                   </div>
                 );
               })}
+              {contact && theyType && (
+                <div role="status" aria-label={`${contact.name} is typing`} className="flex items-start gap-4">
+                  <img src={avatar(contact)} alt="" className={`size-11 shrink-0 rounded-full border-2 border-white object-cover ${SOFT_SHADOW}`} />
+                  <div className={`flex gap-1.5 rounded-2xl bg-white px-5 py-4 ${SOFT_SHADOW}`}>
+                    {[0, 150, 300].map((delay) => (
+                      <span
+                        key={delay}
+                        style={{ animationDelay: `${delay}ms` }}
+                        className="size-2 animate-bounce rounded-full bg-gray-400 motion-reduce:animate-none"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <form
@@ -541,7 +631,7 @@ export default function UserPanelMessages() {
                 <input
                   ref={inputRef}
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => changeDraft(e.target.value)}
                   placeholder="Type your message..."
                   className="min-w-0 flex-1 bg-transparent font-TimesNewRoman text-xl italic outline-none placeholder:text-gray-400"
                 />
@@ -556,7 +646,7 @@ export default function UserPanelMessages() {
                           key={e}
                           type="button"
                           onClick={() => {
-                            setDraft(draft + e);
+                            changeDraft(draft + e);
                             setEmojiOpen(false);
                             inputRef.current?.focus();
                           }}
