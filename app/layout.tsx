@@ -5,6 +5,7 @@ import { Toaster } from "react-hot-toast";
 import "./globals.css";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
+import ChatNotifications from "@/components/ChatNotifications";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -46,6 +47,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <Toaster position="top-right" />
+        <ChatNotifications />
         <Header />
         {children}
         {modal}

@@ -11,18 +11,15 @@ export default function ChatUnreadBadge() {
     const load = () => getUnreadTotal().then((r) => setCount(r.data?.total_unread ?? 0));
     load();
     const timer = setInterval(load, 30000);
-    chatSocket.on("new_message", load);
+    const onCount = (d: { total_unread: number }) => setCount(d.total_unread);
+    chatSocket.on("unread_count_updated", onCount);
+    chatSocket.on("new_message", load); // in case the count event doesn't arrive
+    chatSocket.on("connect", load); // catch up on anything missed while disconnected
     return () => {
       clearInterval(timer);
+      chatSocket.off("unread_count_updated", onCount);
       chatSocket.off("new_message", load);
-    };
-  }, []);
-  // the backend shows us as online while this socket is open; the badge is mounted on every panel page
-  useEffect(() => {
-    if (!localStorage.getItem("token")) return;
-    chatSocket.connect();
-    return () => {
-      chatSocket.disconnect();
+      chatSocket.off("connect", load);
     };
   }, []);
   if (!count) return null;

@@ -15,7 +15,7 @@ import {
   type ChatMessage,
 } from "@/lib/api/leads";
 import { photoUrl } from "@/lib/api/properties";
-import { chatSocket } from "@/lib/chatSocket";
+import { chatSocket, chatView } from "@/lib/chatSocket";
 import Image from "next/image";
 import { CheckCheck, ChevronLeft, FileText, Home, MoreVertical, Paperclip, Reply, Search, Trash2, X } from "lucide-react";
 import messageicon from "@/public/userpanelicons/userpanelmessagesicon.svg";
@@ -37,7 +37,7 @@ export default function UserPanelMessages() {
   const [contacts, setContacts] = useState<ChatContact[]>([]);
   const [query, setQuery] = useState("");
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
-  const [active, setActive] = useState<string>();
+  const [active, setActive] = useState(chatView.contact); // set when a notification was clicked
   const [now, setNow] = useState(0); // refreshed with each inbox poll, for the "2d" labels
   const loadConversations = () =>
     getConversations().then((r) => {
@@ -48,11 +48,14 @@ export default function UserPanelMessages() {
     const loadContacts = () => getChatContacts().then((r) => r.data && setContacts(r.data));
     loadContacts();
     loadConversations();
+    chatView.contact = undefined;
+    chatView.select = setActive;
     const timer = setInterval(loadConversations, 5000); // ponytail: polling, same as messages
     const contactsTimer = setInterval(loadContacts, 30000); // keeps the online dots fresh
     return () => {
       clearInterval(timer);
       clearInterval(contactsTimer);
+      chatView.select = undefined;
     };
   }, []);
 
@@ -107,11 +110,19 @@ export default function UserPanelMessages() {
       hide(m);
       loadConversations();
     };
+    const onUpdated = (e: { conversation_id: number; last_message: string | null; last_message_at: string }) =>
+      setConversations((list) =>
+        list.map((c) =>
+          c.id === e.conversation_id ? { ...c, last_message: e.last_message, last_message_at: e.last_message_at } : c,
+        ),
+      );
+    chatSocket.on("conversation_updated", onUpdated);
     chatSocket.on("user_typing", show);
     chatSocket.on("user_stop_typing", hide);
     chatSocket.on("new_message", onMessage);
     return () => {
       Object.values(timers).forEach(clearTimeout);
+      chatSocket.off("conversation_updated", onUpdated);
       chatSocket.off("user_typing", show);
       chatSocket.off("user_stop_typing", hide);
       chatSocket.off("new_message", onMessage);
@@ -160,6 +171,9 @@ export default function UserPanelMessages() {
     setReplyTo(undefined);
     if (!conversationId) return;
     let live = true;
+    chatView.conversationId = conversationId; // no notifications for the chat on screen
+    const markRead = () => chatSocket.emit("mark_read", { conversation_id: conversationId });
+    markRead();
     (async () => {
       const first = await getChatMessages(conversationId, 1);
       if (!live) return;
@@ -171,11 +185,14 @@ export default function UserPanelMessages() {
     })();
     const timer = setInterval(() => loadNewest(conversationId), 5000); // fallback for when the socket is down, and picks up read ticks
     const onMessage = (m: { conversation_id: number }) => {
-      if (m.conversation_id === conversationId) loadNewest(conversationId);
+      if (m.conversation_id !== conversationId) return;
+      markRead();
+      loadNewest(conversationId);
     };
     chatSocket.on("new_message", onMessage);
     return () => {
       live = false;
+      chatView.conversationId = undefined;
       clearInterval(timer);
       chatSocket.off("new_message", onMessage);
       stopTyping();
